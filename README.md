@@ -1,5 +1,7 @@
 # Emu68Meter
 
+![Emu68Meter](Emu68Meter.png)
+
 A CPU meter for PiStorm / Emu68 on AmigaOS 3.x. It shows the MIPS of the 68k and of the ARM cores, the efficiency of the
 emulation, a scrolling history, and on the chip the temperature, the core voltage and the ARM clock of the Raspberry Pi.
 The status bar shows the Emu68 version, the PiStorm slot setup, the cache and JIT flags and the time since the Pi started.
