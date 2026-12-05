@@ -1,0 +1,49 @@
+/**********************************************************
+ **
+ ** The built-in skin
+ **
+ ** The picture (381 x 237) is compiled into the program
+ ** (SkinData.c). The table gives the place of each
+ ** element on it.
+ **
+ **********************************************************/
+
+#include <exec/types.h>
+
+#include "Skin.h"
+#include "SkinData.h"
+
+STATIC const struct SkinLayout BuiltIn =
+{
+	{ TRUE,   23,  25,  73,  73 },  /* Chip            */
+	{ TRUE,  185,  27,   0,  12 },  /* Gauge 68k       */
+	{ TRUE,  185,  53,   0,  12 },  /* Gauge Arm       */
+	{ TRUE,  185,  79,   0,  12 },  /* Gauge Efficiency */
+	{ TRUE,   24, 121, 334,  62 },  /* Histogram       */
+	{ TRUE,  158,  38,  13,   2 },  /* Led 68k         */
+	{ TRUE,  158,  64,  13,   2 },  /* Led Arm         */
+	{ TRUE,  158,  90,  13,   2 },  /* Led Efficiency  */
+	{ FALSE,  27,  88,   4,   4 },  /* Led CacheMiss   */
+	{ TRUE,    0, 225, 381,  12 },  /* StatusBar       */
+	{ TRUE,   12,  10,  10,  10 },  /* Close box       */
+	{ TRUE,  363,   8,  14,  14 },  /* Depth box       */
+	5,                              /* Lamp width      */
+	2,                              /* Lamp space      */
+	4,                              /* Status: id      */
+	178,
+	186,                            /* Status: slots   */
+	234,                            /* Status: flags   */
+	15
+};
+
+BOOL Skin_LoadBuiltIn(struct Skin * skin)
+{
+	skin->Layout = BuiltIn;
+
+	return (Png_Decode(SkinData, SkinDataSize, &skin->Image));
+}
+
+VOID Skin_Free(struct Skin * skin)
+{
+	Png_Free(&skin->Image);
+}

@@ -1,0 +1,471 @@
+;------------------------------------------------------------------------------
+; 
+; Assembly.a
+; 
+;------------------------------------------------------------------------------
+
+_LVOSupervisor EQU -30
+
+;------------------------------------------------------------------------------
+
+	SECTION .text
+
+	XDEF     _Div64
+	XDEF     _GetCPURate
+	XDEF     _GetFPURate
+	XDEF     _GetChipId
+	XDEF     _GetDeniseId
+	XDEF     _GetPaulaId
+	XDEF     _GetCACR
+	XDEF     _GetVBR
+	XDEF     _LE32
+	XDEF     _MemSet
+	XDEF     _MemCmp
+	XDEF     _Nop
+	XDEF     _StrCpy
+	XDEF     _StrLen
+	XDEF     _StrStr
+
+	XDEF     _GetCntFreq
+	XDEF     _GetCnt68kLo
+	XDEF     _GetCnt68kHi
+	XDEF     _GetCntArmLo
+	XDEF     _GetCntArmHi
+	XDEF     _GetCntValLo
+	XDEF     _GetCntValHi
+
+	XDEF     _GetJitSize
+	XDEF     _GetJitFree
+	XDEF     _GetJitCount
+	XDEF     _GetJitSfThreshold
+	XDEF     _GetJitCtrl
+	XDEF     _GetJitCMiss
+	XDEF     _GetJitSlowdownChip
+	XDEF     _GetDbgCtrl
+	XDEF     _GetDbgAddrLo
+	XDEF     _GetDbgAddrHi
+
+;------------------------------------------------------------------------------
+; ULONG Div64(ULONG a, ULONG b, ULONG c)
+; D0          D0       D1       D2
+;------------------------------------------------------------------------------
+
+	CNOP     0,4
+_Div64:
+	divu.l   d2,d1:d0
+	rts
+
+;----------------------------------------------------------
+; ULONG GetCACR(VOID)
+; D0
+;----------------------------------------------------------
+
+	CNOP     0,4
+_GetCACR:
+	dc.w     $4e7a,$0002 ; movec cacr,d0
+	rts
+
+;----------------------------------------------------------
+; ULONG GetVBR(VOID)
+; D0
+;----------------------------------------------------------
+
+	CNOP     0,4
+_GetVBR:
+	dc.w     $4e7a,$0801 ; movec vbr,d0
+	rts
+
+;------------------------------------------------------------------------------
+; ULONG LE32(ULONG value)
+; D0         D0
+;------------------------------------------------------------------------------
+
+	CNOP     0,4
+_LE32:
+	ror.w    #8,d0
+	swap     d0
+	ror.w    #8,d0
+	rts
+
+;------------------------------------------------------------------------------
+; VOID Nop(VOID)
+;------------------------------------------------------------------------------
+
+	CNOP     0,4
+_Nop:
+	nop
+	rts
+
+;----------------------------------------------------------
+;
+; ULONG asm_cnt_frq(void)
+; ULONG asm_cnt_val_lo(void)
+; ULONG asm_cnt_val_hi(void)
+; ULONG asm_cnt_68k_lo(void)
+; ULONG asm_cnt_68k_hi(void)
+; ULONG asm_cnt_arm_lo(void)
+; ULONG asm_cnt_arm_hi(void)
+;
+;----------------------------------------------------------
+
+	cnop 0,4
+
+_GetCntFreq:
+	dc.w     $4e7a,$00e0 ; movec cntfrq,d0
+	rts
+_GetCntValLo:
+	dc.w     $4e7a,$00e1 ; movec cntvallo,d0
+	rts
+_GetCntValHi:
+	dc.w     $4e7a,$00e2 ; movec cntvalhi,d0
+	rts
+_GetCnt68kLo:
+	dc.w     $4e7a,$00e3 ; movec cnt68klo,d0
+	rts
+_GetCnt68kHi:
+	dc.w     $4e7a,$00e4 ; movec cnt68khi,d0
+	rts
+_GetCntArmLo:
+	dc.w     $4e7a,$00e5 ; movec cntarmlo,d0
+	rts
+_GetCntArmHi:
+	dc.w     $4e7a,$00e6 ; movec cntarmhi,d0
+	rts
+
+;----------------------------------------------------------
+;
+; ULONG GetJitSize(VOID)
+; ULONG GetJitFree(VOID)
+; ULONG GetJitCount(VOID)
+; ULONG GetJitSfThreshold(VOID)
+; ULONG GetJitCtrl(VOID)
+; ULONG GetJitCMiss(VOID)
+; ULONG GetJitSlowdownChip(VOID)
+; ULONG GetDbgCtrl(VOID)
+; ULONG GetDbgAddrLo(VOID)
+; ULONG GetDbgAddrHi(VOID)
+;
+; Emu68 control registers, read only
+;
+;----------------------------------------------------------
+
+	cnop 0,4
+
+_GetJitSize:
+	dc.w     $4e7a,$00e7 ; movec jitsize,d0
+	rts
+_GetJitFree:
+	dc.w     $4e7a,$00e8 ; movec jitfree,d0
+	rts
+_GetJitCount:
+	dc.w     $4e7a,$00e9 ; movec jitcount,d0
+	rts
+_GetJitSfThreshold:
+	dc.w     $4e7a,$00ea ; movec jitsfthresh,d0
+	rts
+_GetJitCtrl:
+	dc.w     $4e7a,$00eb ; movec jitctrl,d0
+	rts
+_GetJitCMiss:
+	dc.w     $4e7a,$00ec ; movec jitcmiss,d0
+	rts
+_GetJitSlowdownChip:
+	dc.w     $4e7a,$01e0 ; movec jitslowdownchip,d0
+	rts
+_GetDbgCtrl:
+	dc.w     $4e7a,$00ed ; movec dbgctrl,d0
+	rts
+_GetDbgAddrLo:
+	dc.w     $4e7a,$00ee ; movec dbgaddrlo,d0
+	rts
+_GetDbgAddrHi:
+	dc.w     $4e7a,$00ef ; movec dbgaddrhi,d0
+	rts
+
+;------------------------------------------------------------------------------
+; ULONG StrCpy(STRPTR destination, STRPTR source)
+; D0           A0                  A1
+;------------------------------------------------------------------------------
+
+	CNOP     0,4
+_StrCpy:
+	move.l   a0,d0
+StrCpy_L0:
+	move.b   (a1)+,(a0)+
+	bne.s    StrCpy_L0
+	rts
+
+;------------------------------------------------------------------------------
+; APTR MemSet(APTR destination, UBYTE value, ULONG length)
+; D0          A0                D0           D1
+;------------------------------------------------------------------------------
+
+	CNOP     0,4
+_MemSet:
+	move.l   a0,a1
+	tst.l    d1
+	beq.s    MemSet_L1
+MemSet_L0:
+	move.b   d0,(a0)+
+	subq.l   #1,d1
+	bne.s    MemSet_L0
+MemSet_L1:
+	move.l   a1,d0
+	rts
+
+;------------------------------------------------------------------------------
+; LONG MemCmp(CONST_APTR a, CONST_APTR b, ULONG length)
+; D0          A0            A1            D0
+;------------------------------------------------------------------------------
+
+	CNOP     0,4
+_MemCmp:
+	move.l   d0,d1
+	beq.s    MemCmp_L1
+MemCmp_L0:
+	move.b   (a0)+,d0
+	cmp.b    (a1)+,d0
+	bne.s    MemCmp_L2
+	subq.l   #1,d1
+	bne.s    MemCmp_L0
+MemCmp_L1:
+	moveq    #0,d0
+	rts
+MemCmp_L2:
+	moveq    #0,d0
+	move.b   -1(a0),d0
+	moveq    #0,d1
+	move.b   -1(a1),d1
+	sub.l    d1,d0
+	rts
+
+;------------------------------------------------------------------------------
+; ULONG StrLen(CONST_STRPTR s)
+; D0           A0
+;------------------------------------------------------------------------------
+
+	CNOP     0,4
+_StrLen:
+	move.l   a0,a1
+StrLen_L0:
+	tst.b    (a1)+
+	bne.s    StrLen_L0
+	move.l   a1,d0
+	sub.l    a0,d0
+	subq.l   #1,d0
+	rts
+
+;------------------------------------------------------------------------------
+; STRPTR StrStr(STRPTR haystack, STRPTR needle)
+; D0            A0               A1
+;------------------------------------------------------------------------------
+
+	CNOP     0,4
+_StrStr:
+	movem.l  a2/a3,-(sp)
+	move.l	 a0,d0
+	tst.b	 (a1)
+	beq.s	 StrStr_L3
+StrStr_L0:
+	move.l	 a0,a2
+	move.l	 a1,a3
+StrStr_L1:
+	move.b	 (a3)+,d1
+	beq.s	 StrStr_L2
+	cmp.b	 (a2)+,d1
+	beq.s	 StrStr_L1
+	tst.b	 (a0)+
+	bne.s	 StrStr_L0
+	moveq	 #0,d0
+	bra.s	 StrStr_L3
+StrStr_L2:
+	move.l	 a0,d0
+StrStr_L3:
+	movem.l  (sp)+,a2/a3
+	rts
+
+;------------------------------------------------------------------------------
+; ULONG GetChipId(VOID)
+; D0
+;------------------------------------------------------------------------------
+
+	CNOP    0,4
+_GetChipId:
+	;
+	; Detect chip identification using the VPOSR register.
+	; 
+	lea.l    $dff000,a0
+	move.w   $4(a0),d0
+	andi.l   #$7f00,d0
+	lsr.l    #8,d0
+	rts
+
+;------------------------------------------------------------------------------
+; ULONG GetDeniseId(VOID)
+; D0
+;------------------------------------------------------------------------------
+
+	CNOP    0,4
+_GetDeniseId:
+	;
+	; Detect video-out chip revision using the DENISEID register.
+	; 
+	movem.l  d1/d2/a0,-(sp)
+	lea.l    $dff000,a0
+	move.w   $7c(a0),d0
+	and.w    #$ff,d0
+	moveq.l  #31-1,d2
+GetDeniseId_L0:
+	move.w   $7c(a0),d1
+	and.w    #$ff,d1
+	cmp.b    d0,d1
+	bne.s    GetDeniseId_L2
+	dbf      d2,GetDeniseId_L0
+	or.b     #$f0,d0
+	cmp.b    #$f8,d0
+	bne.s    GetDeniseId_L1
+	moveq.l  #2,d0 ; AGA Alice (4203)
+	bra.s    GetDeniseId_L3
+GetDeniseId_L1:
+	moveq.l  #1,d0 ; ECS Denise (8373)
+	bra.s    GetDeniseId_L3
+GetDeniseId_L2:
+	moveq.l  #0,d0 ; OCS Denise (8362)
+GetDeniseId_L3:
+	movem.l  (sp)+,d1/d2/a0
+	rts
+
+;------------------------------------------------------------------------------
+; ULONG GetPaulaId(VOID)
+; D0
+;------------------------------------------------------------------------------
+
+	CNOP     0,4
+_GetPaulaId:
+	;
+	; Detect audio-out chip revision using the POTINP register.
+	; 
+	lea.l    $dff000,a0
+	move.w   $16(a0),d0
+	andi.l   #%11111110,d0
+	lsr.l    #1,d0
+	rts
+
+;------------------------------------------------------------------------------
+; ULONG GetCPURate(VOID)
+; D0
+;------------------------------------------------------------------------------
+
+CPU_BENCH_1 MACRO
+	sub.l    a0,a0
+	ENDM
+
+CPU_BENCH_10 MACRO
+	CPU_BENCH_1
+	CPU_BENCH_1
+	CPU_BENCH_1
+	CPU_BENCH_1
+	CPU_BENCH_1
+	CPU_BENCH_1
+	CPU_BENCH_1
+	CPU_BENCH_1
+	CPU_BENCH_1
+	CPU_BENCH_1
+	ENDM
+
+	CNOP     0,4
+_GetCPURate:
+	movem.l  d2-d7/a2-a6,-(sp)       ; Push
+	moveq.l  #0,d0                   ; Result
+	move.l   $4.w,a6                 ; ExecBase
+	lea.l    GetCPURate_L0(pc),a5    ; Code
+	jsr      _LVOSupervisor(a6)      ; Supervisor(Code)
+	movem.l  (sp)+,d2-d7/a2-a6       ; Pop
+	rts                              ; Exit
+GetCPURate_L0:
+	dc.w     $4e7a,$10e0             ; MOVEC CNTFRQ,  D1
+	dc.w     $4e7a,$20e1             ; MOVEC CNTVALLO,D2
+	lsr.l    #1,d1                   ; Frequency / 2 = half a second in ticks
+GetCPURate_L1:
+	move.l   #100-1,d4               ; 100 * 10 = 1000 opcodes
+GetCPURate_L2:
+	CPU_BENCH_10
+	CPU_BENCH_10
+	CPU_BENCH_10
+	CPU_BENCH_10
+	CPU_BENCH_10
+	CPU_BENCH_10
+	CPU_BENCH_10
+	CPU_BENCH_10
+	CPU_BENCH_10
+	CPU_BENCH_10
+	add.l    #100,d0                ; Result
+	dbf      d4,GetCPURate_L2       ; Continue
+	dc.w     $4e7a,$30e1            ; MOVEC CNTVALLO,D3
+	sub.l    d2,d3                  ; D3 = ticks since the start, right across a wrap
+	cmp.l    d1,d3                  ; D3 < half a second ?
+	blo.l    GetCPURate_L1          ; Continue
+	lsl.l    #1,d0                  ; Frequency * 2
+	rte                             ; Return
+
+;----------------------------------------------------------
+;
+; ULONG asm_fpu_rate(void)
+;
+;----------------------------------------------------------
+
+FPU_BENCH_1 MACRO
+	fsub.x    fp0,fp0
+	ENDM
+
+FPU_BENCH_10 MACRO
+	FPU_BENCH_1
+	FPU_BENCH_1
+	FPU_BENCH_1
+	FPU_BENCH_1
+	FPU_BENCH_1
+	FPU_BENCH_1
+	FPU_BENCH_1
+	FPU_BENCH_1
+	FPU_BENCH_1
+	FPU_BENCH_1
+	ENDM
+
+	CNOP     0,4
+_GetFPURate:
+	movem.l  d2-d7/a2-a6,-(sp)      ; Push
+	moveq.l  #0,d0                  ; Result
+	move.l   $4.w,a6                ; ExecBase
+	lea.l    GetFPURate_L0(pc),a5   ; Code
+	jsr      _LVOSupervisor(a6)     ; Supervisor(Code)
+	movem.l  (sp)+,d2-d7/a2-a6      ; Pop
+	rts                             ; Exit
+GetFPURate_L0:
+	dc.w     $4e7a,$10e0            ; MOVEC CNTFRQ,  D1
+	dc.w     $4e7a,$20e1            ; MOVEC CNTVALLO,D2
+	lsr.l    #1,d1                  ; Frequency / 2 = half a second in ticks
+GetFPURate_L1:
+	move.l   #100-1,d4              ; 100 * 10 = 1000 opcodes
+GetFPURate_L2:
+	FPU_BENCH_10
+	FPU_BENCH_10
+	FPU_BENCH_10
+	FPU_BENCH_10
+	FPU_BENCH_10
+	FPU_BENCH_10
+	FPU_BENCH_10
+	FPU_BENCH_10
+	FPU_BENCH_10
+	FPU_BENCH_10
+	add.l    #100,d0                ; Result
+	dbf      d4,GetFPURate_L2       ; Continue
+	dc.w     $4e7a,$30e1            ; MOVEC CNTVALLO,D3
+	sub.l    d2,d3                  ; D3 = ticks since the start, right across a wrap
+	cmp.l    d1,d3                  ; D3 < half a second ?
+	blo.l    GetFPURate_L1          ; Continue
+	lsl.l    #1,d0                  ; Frequency * 2
+	rte                             ; Return
+
+;------------------------------------------------------------------------------
+
+	end

@@ -1,0 +1,19 @@
+# Build output (make or cmake, from WSL)
+build/
+
+# Private working material: the old trees, the archive of the tester, earlier experiments
+local/
+
+# Release archives
+*.lha
+*.zip
+
+# Editor settings and stray files
+/.vscode/
+a.out
+
+# Not needed to build: icon, font, skins and artwork, notes, the generator of the skin data, working notes
+/assets/
+/docs/
+/tools/
+/CLAUDE.md
