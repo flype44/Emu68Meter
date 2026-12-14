@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.14.0)
-project(Emu68Meter VERSION 0.3.0 LANGUAGES C)
+project(Emu68Meter VERSION 0.4.0 LANGUAGES C)
 
 # Standalone build with bebbo's m68k-amigaos-gcc 6.5:
 #
@@ -37,6 +37,7 @@ add_executable(Emu68Meter
     src/Rexx.c
     src/DeviceTree.c
     src/MailBox.c
+    src/Thermal.c
     ${ASSEMBLY_O}
 )
 

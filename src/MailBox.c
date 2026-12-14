@@ -2,8 +2,10 @@
  ** 
  ** MailBox Helper functions
  ** 
- ** The VideoCore mailbox is driven here, directly: this
- ** tool does not use mailbox.resource.
+ ** The messages go through mailbox.resource when the
+ ** machine has it: its lock keeps the users of the mailbox
+ ** from taking each other's answers. Without it the
+ ** VideoCore mailbox is driven here, directly.
  ** 
  **********************************************************/
 
@@ -19,6 +21,7 @@
 #include <proto/dos.h>
 #include <proto/exec.h>
 #include <proto/devicetree.h>
+#include <proto/mailbox.h>
 
 #include "Assembly.h"
 #include "DeviceTree.h"
@@ -57,6 +60,10 @@
  **********************************************************/
 
 APTR MailBox = NULL;
+
+/* mailbox.resource, NULL when this machine does not have it: the mailbox is then driven here */
+
+APTR MailboxBase = NULL;
 
 /* Allocated, not static: the VideoCore reads and writes it by its address, which must be in
    Fast RAM (a static buffer can land in Chip RAM, which the VideoCore does not see at the
@@ -224,11 +231,18 @@ STATIC APTR mbox_find(VOID)
 
 BOOL mbox_init(void)
 {
-	if (MailBox == NULL && !mbox_dead && !mbox_absent && DeviceTreeBase)
+	if (mbox_buffer == NULL && !mbox_dead && !mbox_absent && DeviceTreeBase)
 	{
-		APTR address = mbox_find();
+		APTR address = NULL;
 
-		if (address == NULL)
+		/* The resource knows where the mailbox is: it is looked for here only without it */
+
+		if ((MailboxBase = OpenResource("mailbox.resource")) == NULL)
+		{
+			address = mbox_find();
+		}
+
+		if (MailboxBase == NULL && address == NULL)
 		{
 			fprintf(stderr, "The VideoCore mailbox is not described by the DeviceTree of this board.\n");
 			mbox_absent = TRUE;
@@ -244,7 +258,20 @@ BOOL mbox_init(void)
 		}
 	}
 
-	return (MailBox != NULL);
+	return (mbox_buffer != NULL);
+}
+
+/**********************************************************
+ **
+ ** mbox_shared()
+ **
+ ** TRUE when the messages go through mailbox.resource
+ **
+ **********************************************************/
+
+BOOL mbox_shared(void)
+{
+	return (MailboxBase != NULL);
 }
 
 /**********************************************************
@@ -263,6 +290,7 @@ void mbox_exit(void)
 		FreeMem(mbox_buffer, MBOX_BUFFER_SIZE);
 		mbox_buffer = NULL;
 		MailBox = NULL;
+		MailboxBase = NULL;
 	}
 }
 
@@ -438,6 +466,45 @@ STATIC BOOL mbox_answered(ULONG * m)
 
 /**********************************************************
  **
+ ** mbox_resource()
+ **
+ ** Sends the message m (n bytes) through mailbox.resource.
+ ** MB_RawCommand() takes the words of the message in the
+ ** byte order of the 68k, copies them to a buffer of its
+ ** own (480 words at most) and sets the first word to
+ ** $FFFFFFFF when the firmware did not answer. The message
+ ** is built here as the firmware reads it: it is swapped
+ ** for the call, and back for the callers.
+ **
+ **********************************************************/
+
+STATIC BOOL mbox_resource(ULONG * m, ULONG n)
+{
+	ULONG i, words = n / 4;
+	BOOL ok;
+
+	for (i = 0; i < words; i++)
+	{
+		m[i] = LE32(m[i]);
+	}
+
+	MB_RawCommand(m);
+
+	if (!(ok = (m[0] != 0xFFFFFFFF)))
+	{
+		m[0] = n;
+	}
+
+	for (i = 0; i < words; i++)
+	{
+		m[i] = LE32(m[i]);
+	}
+
+	return (ok);
+}
+
+/**********************************************************
+ **
  ** mbox_call()
  ** 
  ** Sends the message m (n bytes) on channel 8 and waits
@@ -451,16 +518,29 @@ STATIC BOOL mbox_call(ULONG * m, ULONG n)
 	BOOL ok = FALSE;
 	ULONG start = mbox_ticks();
 	
-	if (MailBox && !mbox_dead)
+	if (mbox_buffer && !mbox_dead)
 	{
-		CachePreDMA(m, &n, 0);
+		if (MailboxBase)
+		{
+			ok = mbox_resource(m, n);
+		}
+		else
+		{
+			CachePreDMA(m, &n, 0);
+			
+			ok = mbox_send(8, (ULONG)m, start) &&
+				mbox_recv(((ULONG)m & ~MBOX_CHANMASK) | 8, start);
+			
+			CachePostDMA(m, &n, 0);
+		}
 		
-		ok = mbox_send(8, (ULONG)m, start) &&
-			mbox_recv(((ULONG)m & ~MBOX_CHANMASK) | 8, start);
-		
-		CachePostDMA(m, &n, 0);
-		
-		if (!ok)
+		if (!ok && MailboxBase)
+		{
+			mbox_dead = TRUE;
+			
+			fputs("The VideoCore did not answer mailbox.resource.\n", stderr);
+		}
+		else if (!ok)
 		{
 			mbox_dead = TRUE;
 			

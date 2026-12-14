@@ -40,7 +40,7 @@
  ** 
  **********************************************************/
 
-/* m68k address of the mailbox registers, NULL until mbox_init() found it */
+/* m68k address of the mailbox registers, NULL until mbox_init() found it, and with mailbox.resource */
 
 extern APTR MailBox;
 
@@ -53,6 +53,7 @@ extern APTR MailBox;
 BOOL mbox_init(void);
 BOOL mbox_failed(void);
 BOOL mbox_not_found(void);
+BOOL mbox_shared(void);
 void mbox_exit(void);
 
 BOOL mbox_get_board_revision(ULONG *a);

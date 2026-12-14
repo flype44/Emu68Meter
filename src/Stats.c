@@ -15,6 +15,7 @@
 #include "Assembly.h"
 #include "DeviceTree.h"
 #include "MailBox.h"
+#include "Thermal.h"
 #include "Stats.h"
 
 /**********************************************************
@@ -412,9 +413,9 @@ VOID Stats_Update(struct Stats * stats)
 		else
 			strcpy(stats->ClockRate, "? GHz");
 
-		/* MailBox: the temperature, in tenths of a degree */
+		/* The temperature, in tenths of a degree: from the sensor when the DeviceTree gives it, else from the MailBox */
 
-		if (mbox_get_temperature(0, &a, &b))
+		if (thermal_read(&a) || mbox_get_temperature(0, &a, &b))
 		{
 			stats->TemperatureTenths = (a + 50) / 100;
 			sprintf(stats->Temperature, "%2lu.%lu C", stats->TemperatureTenths / 10, stats->TemperatureTenths % 10);

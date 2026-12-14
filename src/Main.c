@@ -26,6 +26,7 @@
 #include "Gui.h"
 #include "Log.h"
 #include "MailBox.h"
+#include "Thermal.h"
 #include "Prefs.h"
 #include "Stats.h"
 
@@ -144,6 +145,9 @@ STATIC int Run(int argc, char ** argv)
 	}
 	else
 	{
+		Log(mbox_shared() ? "mailbox: through mailbox.resource" : "mailbox: driven by this program");
+		Log(thermal_init() ? "temperature: read from the sensor" : "temperature: asked to the mailbox");
+
 		ready = TRUE;
 		Prefs_Load(&prefs);
 	}
