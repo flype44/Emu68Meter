@@ -24,16 +24,14 @@ STATIC const struct SkinLayout BuiltIn =
 	{ TRUE,  158,  64,  13,   2 },  /* Led Arm         */
 	{ TRUE,  158,  90,  13,   2 },  /* Led Efficiency  */
 	{ FALSE,  27,  88,   4,   4 },  /* Led CacheMiss   */
-	{ TRUE,    0, 225, 381,  12 },  /* StatusBar       */
+	{ TRUE,    2, 224, 378,  12 },  /* StatusBar: what is inside the frame of the picture */
 	{ TRUE,   12,  10,  10,  10 },  /* Close box       */
 	{ TRUE,  363,   8,  14,  14 },  /* Depth box       */
 	5,                              /* Lamp width      */
 	2,                              /* Lamp space      */
-	4,                              /* Status: id      */
-	178,
-	186,                            /* Status: slots   */
-	234,                            /* Status: flags   */
-	15
+	3,                              /* Status: margin  */
+	2,                              /* Status: divider */
+	139                             /* Gauge figures end (the units of the picture start at 141) */
 };
 
 BOOL Skin_LoadBuiltIn(struct Skin * skin)

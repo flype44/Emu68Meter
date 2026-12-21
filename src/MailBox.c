@@ -5,7 +5,10 @@
  ** The messages go through mailbox.resource when the
  ** machine has it: its lock keeps the users of the mailbox
  ** from taking each other's answers. Without it the
- ** VideoCore mailbox is driven here, directly.
+ ** VideoCore mailbox is driven here, directly. On the Pi 5
+ ** family (BCM2712) the resource is never opened: the
+ ** registers are found in the DeviceTree, and only what no
+ ** other source gives is asked of the VideoCore (the PMIC).
  ** 
  **********************************************************/
 
@@ -111,7 +114,14 @@ STATIC APTR mbox_find(VOID)
 		while (result == NULL && (child = DT_GetChild(key, child)))
 		{
 			APTR prop = DT_FindProperty(child, "mbox-reg");
-			
+
+			/* The Pi 5 family: /emu68/bcm2712-dwc2/mailbox, the m68k address of the registers */
+
+			if (prop == NULL)
+			{
+				prop = DT_FindProperty(child, "mailbox");
+			}
+
 			if (prop && DT_GetPropLen(prop) >= sizeof(ULONG))
 			{
 				CONST ULONG * reg = DT_GetPropValue(prop);
@@ -224,9 +234,9 @@ STATIC APTR mbox_find(VOID)
 }
 
 /**********************************************************
- ** 
+ **
  ** mbox_init()
- ** 
+ **
  **********************************************************/
 
 BOOL mbox_init(void)
@@ -235,10 +245,12 @@ BOOL mbox_init(void)
 	{
 		APTR address = NULL;
 
-		/* The resource knows where the mailbox is: it is looked for here only without it */
+		/* The resource knows where the mailbox is: it is looked for here only without it,
+		   and always here on the Pi 5 family, which does not use the resource */
 
-		if ((MailboxBase = OpenResource("mailbox.resource")) == NULL)
+		if (IsBcm2712() || (MailboxBase = OpenResource("mailbox.resource")) == NULL)
 		{
+			MailboxBase = NULL;
 			address = mbox_find();
 		}
 
@@ -408,7 +420,7 @@ STATIC BOOL mbox_send(ULONG channel, ULONG data, ULONG start)
 	ULONG polls = 0;
 	
 	volatile ULONG *mbox_write  = (ULONG*)((ULONG)MailBox + 0x20);
-	volatile ULONG *mbox_status = (ULONG*)((ULONG)MailBox + 0x18);
+	volatile ULONG *mbox_status = (ULONG*)((ULONG)MailBox + 0x38);   /* the write side has a status register of its own */
 	
 	data &= ~MBOX_CHANMASK;
 	data |= channel & MBOX_CHANMASK;
@@ -678,6 +690,153 @@ BOOL mbox_get_command_line(
 	((UBYTE *)&m[5])[1023] = 0;            // NULL-termination, inside the string buffer
 
 	if (a) *a = (STRPTR)&m[5];             // string address
+	
+	return (TRUE);
+}
+
+/**********************************************************
+ **
+ ** pmic_value()
+ **
+ ** The value of a line such as "  EXT5V_V volt(24)=4.81328000V"
+ ** of the reply, in millionths (micro-volts or micro-amps).
+ ** The name starts the line, after spaces. 0 when NAME is not
+ ** there.
+ **
+ **********************************************************/
+
+STATIC ULONG pmic_value(CONST_STRPTR reply, CONST_STRPTR name)
+{
+	ULONG length = strlen(name);
+	CONST_STRPTR p = reply;
+	ULONG whole = 0, fraction = 0, scale = 100000;
+
+	while (p && (p = strstr(p, name)))
+	{
+		if ((p == reply || p[-1] == ' ' || p[-1] == '\n') && p[length] == ' ')
+		{
+			p += length;
+
+			while (*p && *p != '=' && *p != '\n')
+			{
+				p++;
+			}
+
+			if (*p != '=')
+			{
+				return (0);
+			}
+
+			p++;
+
+			while (*p >= '0' && *p <= '9')
+			{
+				whole = whole * 10 + (*p++ - '0');
+			}
+
+			if (*p == '.')
+			{
+				p++;
+
+				while (*p >= '0' && *p <= '9')
+				{
+					fraction += (*p++ - '0') * scale;
+					scale /= 10;
+				}
+			}
+
+			return (whole * 1000000 + fraction);
+		}
+
+		p += length;
+	}
+
+	return (0);
+}
+
+/**********************************************************
+ **
+ ** mbox_pmic_read_adc()
+ **
+ ** The "pmic_read_adc" command of the VideoCore firmware
+ ** (property tag 0x00030080), as C:Pi5Diag sends it: the
+ ** value buffer holds a result code (0 = success), then the
+ ** command, and the answer replaces it with one line per
+ ** channel: "  EXT5V_V volt(24)=4.81328000V", then the
+ ** next channel.
+ **
+ **********************************************************/
+
+#define GENCMD_BYTES  (1540)                   /* the value buffer: the result code and 1536 bytes of text */
+#define GENCMD_NAME   "pmic_read_adc"
+
+BOOL mbox_pmic_read_adc(
+	struct PmicAdc *adc)
+{
+	ULONG *m = MBOX_REQUEST();             // m[] addr
+	ULONG  n = MBOX_SIZE(3+GENCMD_BYTES/4);// m[] size: 1564 bytes
+	UBYTE *text = (UBYTE *)&m[6];          // The command, then its answer
+
+	memset(m, 0, n);                       // The text, and the end tag after it
+
+	m[0] = LE32(n);                        // Message size in bytes
+	m[1] = 0;                              // Process request
+	m[2] = LE32(TAG_GET_GENCMD_RESULT);    // Tag identifier
+	m[3] = LE32(GENCMD_BYTES);             // Response size in bytes
+	m[4] = 0;                              // Request
+	m[5] = 0;                              // Response[0]: result code
+
+	strcpy(text, GENCMD_NAME);
+
+	if (!MBOX_SEND() || LE32(m[5]) != 0)   // Send request, and the firmware ran it
+	{
+		return (FALSE);
+	}
+
+	text[GENCMD_BYTES - 5] = 0;            // NULL-termination, inside the text buffer
+
+	if (adc)
+	{
+		adc->Ext5vUv  = pmic_value(text, "EXT5V_V");
+		adc->HdmiUv   = pmic_value(text, "HDMI_V");
+		adc->Sys3v3Uv = pmic_value(text, "3V3_SYS_V");
+		adc->CoreUv   = pmic_value(text, "VDD_CORE_V");
+		adc->CoreUa   = pmic_value(text, "VDD_CORE_A");
+	}
+
+	return (adc == NULL || adc->Ext5vUv != 0 || adc->CoreUv != 0);
+}
+
+/**********************************************************
+ ** 
+ ** mbox_get_throttled()
+ ** 
+ ** The throttle flags of the firmware: bit 0 under-voltage,
+ ** bit 1 ARM frequency capped, bit 2 throttled, bit 3 soft
+ ** temperature limit; bits 16-19 are the same, since boot.
+ ** 
+ **********************************************************/
+
+BOOL mbox_get_throttled(
+	ULONG *a) // flags
+{
+	ULONG *m = MBOX_REQUEST();             // m[] addr
+	ULONG  n = MBOX_SIZE(3+1);             // m[] size
+	
+	m[0] = LE32(n);                        // Message size in bytes
+	m[1] = 0;                              // Process request
+	m[2] = LE32(TAG_GET_THROTTLED);        // Tag identifier
+	m[3] = LE32(4);                        // Response size in bytes
+	m[4] = 0;                              // Request
+	m[5] = 0;                              // Response[0]: flags
+	m[6] = 0;                              // End of message
+	
+	if (!MBOX_SEND())                      // Send request
+	{
+		return (FALSE);
+	}
+	
+	if (a) *a = LE32(m[5]);                // flags
 	
 	return (TRUE);
 }

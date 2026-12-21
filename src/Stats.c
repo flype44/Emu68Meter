@@ -164,13 +164,14 @@ VOID Stats_Init(struct Stats * stats, BOOL dry)
 		/* Nothing of Emu68 or the VideoCore here: the texts are fixed, the values come from Stats_Update() */
 
 		strcpy(stats->RPiModel,    "DRY RUN");
-		strcpy(stats->Emu68Id,     "Emu68 dry run");
+		strcpy(stats->Emu68Id,     "Emu68 dry run (21.12.2026)");
 		strcpy(stats->ClockRate,   "2.8 GHz");
 		strcpy(stats->Voltage,     "1015.8 mV");
 		strcpy(stats->Temperature, "? C");
 		strcpy(stats->BootTime,    "00 secs");
+		strcpy(stats->Power,       "4.81");
+		strcpy(stats->PowerMin,    "/4.62V");
 
-		stats->Is2Slot = TRUE;
 		stats->Max68k = stats->MaxArm = stats->MaxMiss = 100;
 
 		return;
@@ -189,10 +190,10 @@ VOID Stats_Init(struct Stats * stats, BOOL dry)
 		while (*s == ' ')
 			s++;
 
-		/* The date of the build is not shown: the version is long enough */
+		/* The version and the date of the build, "Emu68 1.1.0-beta.2 (20.12.2026)": what follows is dropped */
 
-		if (date = strstr(s, " ("))
-			len = date - s;
+		if ((date = strstr(s, " (")) && (date = strchr(date, ')')))
+			len = date + 1 - s;
 		else
 			len = strlen(s);
 
@@ -203,20 +204,17 @@ VOID Stats_Init(struct Stats * stats, BOOL dry)
 		stats->Emu68Id[len] = 0;
 	}
 
-	/* MailBox: cmdline.txt (one_slot: one PiStorm slot only) */
-
-	stats->Is2Slot = TRUE;
-
-	if (mbox_get_command_line(&s) && strstr(s, "one_slot"))
-	{
-		stats->Is2Slot = FALSE;
-	}
-
-	/* MailBox: the revision code gives the model */
+	/* The model: the Pi 5 family says it in the DeviceTree, the others by the revision code of the MailBox */
 
 	strcpy(stats->RPiModel, "RPi?");
 
-	if (mbox_get_board_revision(&a))
+	stats->Bcm2712 = IsBcm2712();
+
+	if (stats->Bcm2712)
+	{
+		strcpy(stats->RPiModel, Bcm2712Model());
+	}
+	else if (mbox_get_board_revision(&a))
 	{
 		a = (a >> 4) & 0xFF;
 
@@ -244,6 +242,7 @@ STATIC VOID Push(struct Stats * stats)
 	struct StatsColumn * col;
 
 	if (stats->MipsRatio > 100) stats->MipsRatio = 100;
+	if (stats->MipsRatio > stats->MaxRatio) stats->MaxRatio = stats->MipsRatio;
 
 	if (stats->Mips68k > stats->Max68k)   stats->Max68k   = stats->Mips68k;
 	if (stats->MipsArm > stats->MaxArm)   stats->MaxArm   = stats->MipsArm;
@@ -301,9 +300,11 @@ STATIC VOID UpdateDry(struct Stats * stats)
 	/* The flags of the status bar: each one goes off in turn, to see both of its colours */
 
 	stats->CpuCacr         = ((t / 8)  % 2 ? 0 : (1UL << 15)) | ((t / 12) % 2 ? 0 : (1UL << 31));
-	stats->JitSlowdownChip = (t / 10) % 2;
-	stats->JitCtrl         = (t / 14) % 2;
 	stats->CpuVbr          = (t / 6)  % 2;
+
+	strcpy(stats->Throttle, (t / 16) % 2 ? "THROTTLE" : "");
+	stats->PowerLow        = ((t / 20) % 2) != 0;
+	stats->PowerMinLow     = ((t / 30) % 2) != 0;
 
 	Push(stats);
 }
@@ -360,6 +361,65 @@ STATIC ULONG PerMicro(const struct Counter64 * d, ULONG us)
 
 #define SLOW_PERIOD_US (1000000UL)
 
+/* The 5 V turn red below this: a margin above the 4.63 V at which the firmware flags an under-voltage (C:Pi5Diag) */
+
+#define POWER_LOW_MV   (4750UL)
+
+/**********************************************************
+ **
+ ** MeasureArmHz()
+ **
+ ** The clock of the ARM core, in Hz, without the VideoCore: the cycle
+ ** counter (PMCCNTR) against the system counter (CNTPCT, of known frequency)
+ ** over 4 ms of a busy wait. The wait is needed: the cycle counter stops
+ ** while the core sleeps in WFI, a reading over a longer, idle period would
+ ** give the share of time the core worked. This is what the housekeeper of
+ ** the Emu68 kernel does to tell a capped clock. 0 when it cannot be read.
+ **
+ **********************************************************/
+
+#define MEASURE_DIVISOR (250UL)   /* the window is 1/250 s: 4 ms */
+
+STATIC ULONG MeasureArmHz(VOID)
+{
+	APTR  oldSysStack;
+	ULONG frq, ticks, start, now, hiA, loA, hiB, loB, hiTmp;
+	struct Counter64 d;
+
+	if (!(oldSysStack = SuperState()))
+	{
+		return (0);
+	}
+
+	frq   = GetCntFreq();
+	ticks = frq / MEASURE_DIVISOR;
+	start = GetCntValLo();
+
+	do { hiA = GetCntArmHi(); loA = GetCntArmLo(); hiTmp = GetCntArmHi(); } while (hiA != hiTmp);
+
+	while (GetCntValLo() - start < ticks)
+	{
+	}
+
+	do { hiB = GetCntArmHi(); loB = GetCntArmLo(); hiTmp = GetCntArmHi(); } while (hiB != hiTmp);
+
+	now = GetCntValLo();
+
+	UserState(oldSysStack);
+
+	/* The time that really went: the reads are not instantaneous */
+
+	ticks = now - start;
+	Delta64(&d, hiB, loB, hiA, loA);
+
+	if (frq == 0 || ticks == 0 || d.hi != 0 || d.lo > 0xFFFFFFFFUL / (frq / 1000000))
+	{
+		return (0);
+	}
+
+	return ((d.lo * (frq / 1000000) / ticks) * 1000000UL);
+}
+
 VOID Stats_Update(struct Stats * stats)
 {
 	ULONG a, b, c, d;
@@ -382,8 +442,6 @@ VOID Stats_Update(struct Stats * stats)
 
 	stats->CpuCacr         = GetCACR();
 	stats->CpuVbr          = GetVBR();
-	stats->JitCtrl         = GetJitCtrl();
-	stats->JitSlowdownChip = GetJitSlowdownChip();
 
 	do { hi68  = GetCnt68kHi(); lo68  = GetCnt68kLo(); hiTmp = GetCnt68kHi(); } while (hi68  != hiTmp);
 	do { hiArm = GetCntArmHi(); loArm = GetCntArmLo(); hiTmp = GetCntArmHi(); } while (hiArm != hiTmp);
@@ -406,16 +464,26 @@ VOID Stats_Update(struct Stats * stats)
 		stats->SlowDue     = FALSE;
 		stats->SlowElapsed = 0;
 
-		/* MailBox: the ARM clock (id 3), its maximum is what Emu68 sets at boot */
+		/* The ARM clock: measured on the Pi 5 family, which is left alone by the mailbox for this;
+		   the MailBox elsewhere (id 3, its measured rate: what Emu68 sets at boot) */
 
-		if (mbox_get_clock_rate(3, &a, &b, &c, &d))
+		if (stats->Bcm2712)
+		{
+			a = MeasureArmHz();
+
+			if (a)
+				FormatGHz(stats->ClockRate, a);
+			else
+				strcpy(stats->ClockRate, "? GHz");
+		}
+		else if (mbox_get_clock_rate(3, &a, &b, &c, &d))
 			FormatGHz(stats->ClockRate, b);
 		else
 			strcpy(stats->ClockRate, "? GHz");
 
 		/* The temperature, in tenths of a degree: from the sensor when the DeviceTree gives it, else from the MailBox */
 
-		if (thermal_read(&a) || mbox_get_temperature(0, &a, &b))
+		if (thermal_read(&a) || (!stats->Bcm2712 && mbox_get_temperature(0, &a, &b)))
 		{
 			stats->TemperatureTenths = (a + 50) / 100;
 			sprintf(stats->Temperature, "%2lu.%lu C", stats->TemperatureTenths / 10, stats->TemperatureTenths % 10);
@@ -426,12 +494,54 @@ VOID Stats_Update(struct Stats * stats)
 			strcpy(stats->Temperature, "? C");
 		}
 
-		/* MailBox: the core voltage (in µV in the reply) */
+		/* The voltages. The Pi 5 family: one request to the PMIC gives the core voltage and the 5 V that
+		   reach the board (in micro-volts). Elsewhere the MailBox gives the core voltage (in µV in the reply) */
 
-		if (mbox_get_voltage(VOLTAGE_ID_CORE, &a, &b, &c))
+		if (stats->Bcm2712)
+		{
+			struct PmicAdc adc = { 0, 0, 0, 0, 0 };
+
+			if (mbox_pmic_read_adc(&adc) && adc.CoreUv)
+				sprintf(stats->Voltage, "%lu.%lu mV", adc.CoreUv / 1000, (adc.CoreUv % 1000) / 100);
+			else
+				strcpy(stats->Voltage, "? mV");
+
+			if (adc.Ext5vUv)
+			{
+				a = adc.Ext5vUv / 1000;   /* millivolts */
+
+				if (stats->PowerMinMv == 0 || a < stats->PowerMinMv)
+					stats->PowerMinMv = a;
+
+				sprintf(stats->Power,    "%lu.%02lu",  a / 1000, (a % 1000) / 10);
+				sprintf(stats->PowerMin, "/%lu.%02luV", stats->PowerMinMv / 1000, (stats->PowerMinMv % 1000) / 10);
+				stats->PowerLow    = (a < POWER_LOW_MV);
+				stats->PowerMinLow = (stats->PowerMinMv < POWER_LOW_MV);
+			}
+			else
+			{
+				stats->Power[0]    = 0;
+				stats->PowerMin[0] = 0;
+				stats->PowerLow    = FALSE;
+				stats->PowerMinLow = FALSE;
+			}
+		}
+		else if (mbox_get_voltage(VOLTAGE_ID_CORE, &a, &b, &c))
 			sprintf(stats->Voltage, "%lu.%lu mV", a / 1000, (a % 1000) / 100);
 		else
 			strcpy(stats->Voltage, "? mV");
+
+		/* What the firmware says of the throttling, now (the low bits; the high ones are 'since boot') */
+
+		stats->Throttle[0] = 0;
+
+		if (mbox_get_throttled(&a))
+		{
+			if (a & 0x1)
+				strcpy(stats->Throttle, "UNDERVOLT");
+			else if (a & 0xE)
+				strcpy(stats->Throttle, "THROTTLE");
+		}
 
 		FormatBootTime(stats->BootTime, GetEmu68Seconds());
 	}
@@ -473,4 +583,6 @@ VOID Stats_ResetMax(struct Stats * stats)
 {
 	stats->Max68k = (stats->Mips68k > 1) ? stats->Mips68k : 1;
 	stats->MaxArm = (stats->MipsArm > 1) ? stats->MipsArm : 1;
+	stats->MaxRatio = stats->MipsRatio;
+	stats->PowerMinMv = 0;   /* read again at the next reading of the PMIC */
 }

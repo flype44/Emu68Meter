@@ -21,8 +21,8 @@ struct Stats
 
 	UBYTE CpuModel [32];   /* "MC68040f" */
 	UBYTE RPiModel [32];   /* "RPiCM5L"  */
-	UBYTE Emu68Id  [128];  /* "Emu68 1.1.0-beta.2" */
-	BOOL  Is2Slot;
+	UBYTE Emu68Id  [128];  /* "Emu68 1.1.0-beta.2 (20.12.2026)" */
+	BOOL  Bcm2712;         /* the Pi 5 family: no mailbox request but the PMIC, the DeviceTree and the counters say the rest */
 
 	/* Read at every refresh */
 
@@ -30,17 +30,22 @@ struct Stats
 	UBYTE Temperature [24];  /* "30.7 C"    */
 	UBYTE Voltage     [24];  /* "1015.8 mV" */
 	UBYTE BootTime    [24];  /* "5h01m57s"  */
+	UBYTE Power       [24];  /* "4.81": the 5 V that reach the board (the PMIC), empty when unknown */
+	UBYTE PowerMin    [24];  /* "/4.74V": the lowest of them since the start (or the last reset), empty when unknown */
+	ULONG PowerMinMv;        /* the same, in millivolts, 0 = not read yet */
+	BOOL  PowerMinLow;       /* the lowest went under the limit */
+	BOOL  PowerLow;          /* below 4.75 V, a margin above the 4.63 V of the firmware under-voltage */
+	UBYTE Throttle    [16];  /* "UNDERVOLT" or "THROTTLE" while the firmware says so, else empty */
 	ULONG TemperatureTenths;
 	ULONG CpuCacr;
 	ULONG CpuVbr;
-	ULONG JitCtrl;
-	ULONG JitSlowdownChip;
 
 	/* The counters of Emu68, since the last refresh */
 
 	ULONG Mips68k;
 	ULONG MipsArm;
 	ULONG MipsRatio;         /* 68k MIPS in percent of the ARM MIPS */
+	ULONG MaxRatio;          /* its peak */
 	ULONG JitMiss;           /* JIT cache misses per second */
 	ULONG Max68k;
 	ULONG MaxArm;

@@ -44,11 +44,10 @@ struct SkinLayout
 	UWORD LampWidth;                 /* the lamps of a gauge */
 	UWORD LampSpace;
 
-	UWORD StatusIdLeft;              /* the status bar: the Emu68 version, then the slots, then the CPU flags */
-	UWORD StatusIdWidth;
-	UWORD StatusSlotLeft;
-	UWORD StatusFlagsLeft;
-	UWORD StatusFlagsStep;
+	UWORD StatusMargin;              /* the status bar is laid out from its texts: this many pixels at each side of a block, */
+	UWORD StatusDivider;             /* and a divider this wide (dark, then light) between two blocks                       */
+
+	UWORD ValuesRight;               /* the figures of the gauges end here, left of the unit the picture draws */
 };
 
 struct Skin

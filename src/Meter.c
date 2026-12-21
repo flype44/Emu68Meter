@@ -83,6 +83,7 @@ struct MeterData
 	LONG   penRed;
 	LONG   penBlack;
 	LONG   penWhite;
+	LONG   penShade;     /* the dark side of the bars between the cells of the status bar */
 
 	struct MUI_InputHandlerNode ihn;
 	struct MUI_EventHandlerNode ehn;
@@ -281,53 +282,154 @@ STATIC VOID PaintChip(struct MeterData * data)
 	MeterText(data, st->ClockRate, x, y + h, w, data->lampPens[p], data->penGray, TRUE, TRUE, TRUE);
 }
 
-/* The Emu68 version on the left, the PiStorm slots, the CPU flags (red when off), the time since the Pi started */
+/* The status bar is laid out from what it has to say: one block per text, each with the same margin at both ends and a
+   divider between two blocks. The version block is on the left and takes what the others leave; the others
+   are packed against the right edge: [throttle] [volts] IC DC VBR [time]. Nothing is left unused. */
+
+#define STATUS_BLOCKS (8)
+
+struct StatusBlock
+{
+	CONST_STRPTR text;
+	LONG         pen;
+	CONST_STRPTR text2;   /* a second text after the first, of its own colour, or NULL */
+	LONG         pen2;
+	LONG         width;   /* of the block, the margins in */
+};
+
+/* A bar between two blocks, like the ones of the picture: dark, then light */
+
+STATIC VOID PaintDivider(struct MeterData * data, LONG x, LONG top, LONG height)
+{
+	struct RastPort * rp = &data->rp;
+
+	SetAPen(rp, data->penShade);
+	RectFill(rp, x, top, x, top + height - 1);
+	SetAPen(rp, data->penWhite);
+	RectFill(rp, x + 1, top, x + 1, top + height - 1);
+}
+
+/* The version, as long as it fits: with its date, then without, then cut */
+
+STATIC VOID FitVersion(struct MeterData * data, STRPTR id, LONG room)
+{
+	struct RastPort * rp = &data->rp;
+	STRPTR date;
+	LONG   len = strlen(id);
+
+	if (TextLength(rp, id, len) <= room)
+		return;
+
+	if (date = strstr(id, " ("))
+	{
+		*date = 0;
+		len = strlen(id);
+	}
+
+	while (len && TextLength(rp, id, len) > room)
+	{
+		id[--len] = 0;
+	}
+}
 
 STATIC VOID PaintStatusBar(struct MeterData * data)
 {
 	struct RastPort * rp = &data->rp;
 	const struct SkinLayout * lay = &data->skin.Layout;
+	const struct SkinItem * bar = &lay->StatusBar;
 	const struct Stats * st = data->stats;
 
+	struct StatusBlock blocks[STATUS_BLOCKS];
 	UBYTE id[sizeof(st->Emu68Id)];
-	LONG  y, x, len;
+	LONG  n = 0, i, y, x, right = 0, room, margin = lay->StatusMargin, divider = lay->StatusDivider;
 
-	if (!lay->StatusBar.Switch)
+	if (!bar->Switch)
 		return;
 
 	y = data->height - rp->TxHeight + 3;
 
-	/* The version, cut where it stops fitting its cell */
+	/* The blocks on the right, in order. The flags are red when off, the volts when under the limit */
 
-	strcpy(id, st->Emu68Id);
-	len = strlen(id);
-
-	while (len && TextLength(rp, id, len) > lay->StatusIdWidth)
+	if (st->Throttle[0])
 	{
-		id[--len] = 0;
+		blocks[n].text = st->Throttle;  blocks[n].pen = data->penRed;  blocks[n].text2 = NULL;  n++;
 	}
 
-	MeterText(data, id, lay->StatusIdLeft, y, 0, data->penBlack, data->penLight, TRUE, FALSE, FALSE);
+	if (st->Power[0])
+	{
+		blocks[n].text  = st->Power;     blocks[n].pen  = st->PowerLow ? data->penRed : data->penBlack;
+		blocks[n].text2 = st->PowerMin[0] ? st->PowerMin : NULL;
+		blocks[n].pen2  = st->PowerMinLow ? data->penRed : data->penBlack;
+		n++;
+	}
 
-	len = strlen(st->BootTime);
-	x   = data->width - TextLength(rp, st->BootTime, len) - 5;
+	blocks[n].text = "IC";   blocks[n].pen = (st->CpuCacr & (1UL << 15)) ? data->penBlack : data->penRed;  blocks[n].text2 = NULL;  n++;
+	blocks[n].text = "DC";   blocks[n].pen = (st->CpuCacr & (1UL << 31)) ? data->penBlack : data->penRed;  blocks[n].text2 = NULL;  n++;
+	blocks[n].text = "VBR";  blocks[n].pen = (st->CpuVbr != 0)           ? data->penBlack : data->penRed;  blocks[n].text2 = NULL;  n++;
+	blocks[n].text = st->BootTime;  blocks[n].pen = data->penBlack;  blocks[n].text2 = NULL;  n++;
 
-	MeterText(data, st->BootTime, x, y, 0, data->penBlack, data->penLight, TRUE, FALSE, FALSE);
+	for (i = 0; i < n; i++)
+	{
+		blocks[i].width = TextLength(rp, blocks[i].text, strlen(blocks[i].text)) + 2 * margin;
 
-	x = lay->StatusFlagsLeft;
+		if (blocks[i].text2)
+			blocks[i].width += TextLength(rp, blocks[i].text2, strlen(blocks[i].text2));
+		right += divider + blocks[i].width;
+	}
 
-	MeterText(data, st->Is2Slot ? "2-Slot" : "1-Slot", lay->StatusSlotLeft, y, 0,
-		st->Is2Slot ? data->penBlack : data->penRed, data->penLight, TRUE, FALSE, FALSE);
+	/* What is left on the left is the version's: the whole inside of the bar is repainted, over the picture's */
 
-	MeterText(data, "IC",  x, y, 0, (st->CpuCacr & (1UL << 15)) ? data->penBlack : data->penRed, data->penLight, TRUE, FALSE, FALSE);
-	x += lay->StatusFlagsStep;
-	MeterText(data, "DC",  x, y, 0, (st->CpuCacr & (1UL << 31)) ? data->penBlack : data->penRed, data->penLight, TRUE, FALSE, FALSE);
-	x += lay->StatusFlagsStep;
-	MeterText(data, "SC",  x, y, 0, (st->JitSlowdownChip & 1)   ? data->penBlack : data->penRed, data->penLight, TRUE, FALSE, FALSE);
-	x += lay->StatusFlagsStep;
-	MeterText(data, "SF",  x, y, 0, (st->JitCtrl & 1)           ? data->penBlack : data->penRed, data->penLight, TRUE, FALSE, FALSE);
-	x += lay->StatusFlagsStep;
-	MeterText(data, "VBR", x, y, 0, (st->CpuVbr != 0)           ? data->penBlack : data->penRed, data->penLight, TRUE, FALSE, FALSE);
+	SetAPen(rp, data->penLight);
+	RectFill(rp, bar->Left, bar->Top, bar->Left + bar->Width - 1, bar->Top + bar->Height - 1);
+
+	room = bar->Width - right - 2 * margin;
+
+	if (room > 0)
+	{
+		strcpy(id, st->Emu68Id);
+		FitVersion(data, id, room);
+
+		MeterText(data, id, bar->Left + margin, y, 0, data->penBlack, data->penLight, FALSE, FALSE, FALSE);
+	}
+
+	/* From the end of the version's block to the right edge */
+
+	x = bar->Left + bar->Width - right;
+
+	for (i = 0; i < n; i++)
+	{
+		PaintDivider(data, x, bar->Top, bar->Height);
+
+		MeterText(data, blocks[i].text, x + divider + margin, y, 0, blocks[i].pen, data->penLight, FALSE, FALSE, FALSE);
+
+		if (blocks[i].text2)
+		{
+			MeterText(data, blocks[i].text2, x + divider + margin + TextLength(rp, blocks[i].text, strlen(blocks[i].text)), y, 0,
+				blocks[i].pen2, data->penLight, FALSE, FALSE, FALSE);
+		}
+
+		x += divider + blocks[i].width;
+	}
+}
+
+/* A figure of a gauge, ending at the units of the picture: the value now, and under it the maximum */
+
+STATIC VOID PaintFigures(struct MeterData * data, const struct SkinItem * item, ULONG now, ULONG max)
+{
+	const struct SkinLayout * lay = &data->skin.Layout;
+	UBYTE s[16];
+	LONG  x;
+
+	if (!item->Switch)
+		return;
+
+	sprintf(s, "%lu", now);
+	x = lay->ValuesRight - TextLength(&data->rp, s, strlen(s));
+	MeterText(data, s, x, item->Top + 4, 0, data->penWhite, data->penGray, FALSE, FALSE, TRUE);
+
+	sprintf(s, "%lu", max);
+	x = lay->ValuesRight - TextLength(&data->rp, s, strlen(s));
+	MeterText(data, s, x, item->Top + 14, 0, data->penLight, data->penGray, FALSE, FALSE, TRUE);
 }
 
 /* Everything, into the canvas */
@@ -349,6 +451,10 @@ STATIC VOID Paint(struct MeterData * data)
 	PaintGauge(data, &lay->Gauge68k,        st->Mips68k,   st->Max68k);
 	PaintGauge(data, &lay->GaugeArm,        st->MipsArm,   st->MaxArm);
 	PaintGauge(data, &lay->GaugeEfficiency, st->MipsRatio, 100);
+
+	PaintFigures(data, &lay->Gauge68k,        st->Mips68k,   st->Max68k);
+	PaintFigures(data, &lay->GaugeArm,        st->MipsArm,   st->MaxArm);
+	PaintFigures(data, &lay->GaugeEfficiency, st->MipsRatio, st->MaxRatio);
 
 	PaintHistogram(data);
 	PaintChip(data);
@@ -437,6 +543,7 @@ STATIC VOID ObtainPens(struct MeterData * data, struct ColorMap * cm)
 	data->penRed   = OBP(255, 0, 0);
 	data->penBlack = OBP(0, 0, 0);
 	data->penWhite = OBP(255, 255, 255);
+	data->penShade = OBP(144, 144, 144);
 
 	for (i = 0; i < GAUGE_LAMPS; i++)
 	{
@@ -455,6 +562,7 @@ STATIC VOID ReleasePens(struct MeterData * data, struct ColorMap * cm)
 	ReleasePen(cm, data->penRed);
 	ReleasePen(cm, data->penBlack);
 	ReleasePen(cm, data->penWhite);
+	ReleasePen(cm, data->penShade);
 
 	for (i = 0; i < GAUGE_LAMPS; i++)
 	{
@@ -462,7 +570,7 @@ STATIC VOID ReleasePens(struct MeterData * data, struct ColorMap * cm)
 		data->lampPens[i] = -1;
 	}
 
-	data->penGray = data->penLight = data->penRed = data->penBlack = data->penWhite = -1;
+	data->penGray = data->penLight = data->penRed = data->penBlack = data->penWhite = data->penShade = -1;
 }
 
 /**********************************************************
@@ -508,7 +616,7 @@ STATIC ULONG MeterNew(struct IClass * cl, Object * obj, struct opSet * msg)
 	data->width  = 381;
 	data->height = 237;
 
-	data->penGray = data->penLight = data->penRed = data->penBlack = data->penWhite = -1;
+	data->penGray = data->penLight = data->penRed = data->penBlack = data->penWhite = data->penShade = -1;
 	memset(data->lampPens, 0xFF, sizeof(data->lampPens));
 
 	if (tag = FindTagItem(MUIA_Meter_Stats, list))
@@ -580,7 +688,7 @@ STATIC ULONG MeterSetup(struct IClass * cl, Object * obj, Msg msg)
 		ObtainPens(data, cm);
 		
 		MeterInfo.Pens = (data->penGray >= 0) + (data->penLight >= 0) + (data->penRed >= 0) +
-			(data->penBlack >= 0) + (data->penWhite >= 0);
+			(data->penBlack >= 0) + (data->penWhite >= 0) + (data->penShade >= 0);
 		
 		{
 			ULONG i;
