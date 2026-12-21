@@ -30,8 +30,8 @@ struct Stats
 	UBYTE Temperature [24];  /* "30.7 C"    */
 	UBYTE Voltage     [24];  /* "1015.8 mV" */
 	UBYTE BootTime    [24];  /* "5h01m57s"  */
-	UBYTE Power       [24];  /* "4.81": the 5 V that reach the board (the PMIC), empty when unknown */
-	UBYTE PowerMin    [24];  /* "/4.74V": the lowest of them since the start (or the last reset), empty when unknown */
+	UBYTE Power       [24];  /* "4.81" (volts): the 5 V that reach the board (the PMIC), empty when unknown */
+	UBYTE PowerMin    [24];  /* "/4.74": the lowest of them since the start (or the last reset), empty when unknown */
 	ULONG PowerMinMv;        /* the same, in millivolts, 0 = not read yet */
 	BOOL  PowerMinLow;       /* the lowest went under the limit */
 	BOOL  PowerLow;          /* below 4.75 V, a margin above the 4.63 V of the firmware under-voltage */

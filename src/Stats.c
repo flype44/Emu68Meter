@@ -117,7 +117,7 @@ STATIC VOID FormatBootTime(UBYTE * str, ULONG s)
 	else if (h == 0)
 		sprintf(str, "%02lum%02lus", m, s);
 	else
-		sprintf(str, "%luh%02lum%02lus", h, m, s);
+		sprintf(str, "%luh%02lum", h, m);   /* the seconds say nothing after an hour, and the status bar is short of room */
 }
 
 /* A clock rate in Hz, as "1.8 GHz" (tenths) */
@@ -170,7 +170,7 @@ VOID Stats_Init(struct Stats * stats, BOOL dry)
 		strcpy(stats->Temperature, "? C");
 		strcpy(stats->BootTime,    "00 secs");
 		strcpy(stats->Power,       "4.81");
-		strcpy(stats->PowerMin,    "/4.62V");
+		strcpy(stats->PowerMin,    "/4.62");
 
 		stats->Max68k = stats->MaxArm = stats->MaxMiss = 100;
 
@@ -514,7 +514,7 @@ VOID Stats_Update(struct Stats * stats)
 					stats->PowerMinMv = a;
 
 				sprintf(stats->Power,    "%lu.%02lu",  a / 1000, (a % 1000) / 10);
-				sprintf(stats->PowerMin, "/%lu.%02luV", stats->PowerMinMv / 1000, (stats->PowerMinMv % 1000) / 10);
+				sprintf(stats->PowerMin, "/%lu.%02lu", stats->PowerMinMv / 1000, (stats->PowerMinMv % 1000) / 10);
 				stats->PowerLow    = (a < POWER_LOW_MV);
 				stats->PowerMinLow = (stats->PowerMinMv < POWER_LOW_MV);
 			}
