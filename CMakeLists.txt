@@ -38,6 +38,7 @@ add_executable(Emu68Meter
     src/DeviceTree.c
     src/MailBox.c
     src/Thermal.c
+    src/Reader.c
     ${ASSEMBLY_O}
 )
 

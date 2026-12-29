@@ -15,7 +15,6 @@
 #include "Assembly.h"
 #include "DeviceTree.h"
 #include "MailBox.h"
-#include "Thermal.h"
 #include "Stats.h"
 
 /**********************************************************
@@ -118,15 +117,6 @@ STATIC VOID FormatBootTime(UBYTE * str, ULONG s)
 		sprintf(str, "%02lum%02lus", m, s);
 	else
 		sprintf(str, "%luh%02lum", h, m);   /* the seconds say nothing after an hour, and the status bar is short of room */
-}
-
-/* A clock rate in Hz, as "1.8 GHz" (tenths) */
-
-STATIC VOID FormatGHz(UBYTE * str, ULONG hz)
-{
-	ULONG t = (hz + 50000000UL) / 100000000UL;
-
-	sprintf(str, "%lu.%lu GHz", t / 10, t % 10);
 }
 
 /**********************************************************
@@ -362,10 +352,6 @@ STATIC ULONG PerMicro(const struct Counter64 * d, ULONG us)
 
 #define SLOW_PERIOD_US (1000000UL)
 
-/* The 5 V turn red below this: a margin above the 4.63 V at which the firmware flags an under-voltage (C:Pi5Diag) */
-
-#define POWER_LOW_MV   (4750UL)
-
 /**********************************************************
  **
  ** The clock of the ARM core, without the VideoCore and without a wait
@@ -411,7 +397,6 @@ STATIC VOID ClockAdd(struct Stats * stats, const struct Counter64 * cycles, ULON
 
 VOID Stats_Update(struct Stats * stats)
 {
-	ULONG a, b, c, d;
 	APTR  oldSysStack;
 	ULONG hi68, lo68, hiArm, loArm, loVal, loIdle = 0, hiTmp, cnt_frq, jit_cmiss, usPerTick, elapsed;
 
@@ -447,7 +432,12 @@ VOID Stats_Update(struct Stats * stats)
 	usPerTick = cnt_frq / 1000000;
 	elapsed   = usPerTick ? (loVal - stats->OldVal) / usPerTick : 0;  /* microseconds since the last refresh */
 
-	/* The VideoCore, once a second */
+	/* What the VideoCore knows (temperature, voltages, throttling) is asked by the reader, a process of its own
+	   (Reader.c): it works for a few passes after each refresh, and stops by itself when the meter does */
+
+	stats->Demand = STATS_DEMAND;
+
+	/* The time since the start, once a second */
 
 	stats->SlowElapsed += elapsed;
 
@@ -455,79 +445,6 @@ VOID Stats_Update(struct Stats * stats)
 	{
 		stats->SlowDue     = FALSE;
 		stats->SlowElapsed = 0;
-
-		/* The ARM clock: from the counters where Emu68 counts the idle time (see below), else the MailBox
-		   (id 3, its measured rate: what Emu68 sets at boot) */
-
-		if (!stats->HasIdle)
-		{
-			if (mbox_get_clock_rate(3, &a, &b, &c, &d))
-				FormatGHz(stats->ClockRate, b);
-			else
-				strcpy(stats->ClockRate, "? GHz");
-		}
-
-		/* The temperature, in tenths of a degree: from the sensor when the DeviceTree gives it, else from the MailBox */
-
-		if (thermal_read(&a) || (!stats->Bcm2712 && mbox_get_temperature(0, &a, &b)))
-		{
-			stats->TemperatureTenths = (a + 50) / 100;
-			sprintf(stats->Temperature, "%2lu.%lu C", stats->TemperatureTenths / 10, stats->TemperatureTenths % 10);
-		}
-		else
-		{
-			stats->TemperatureTenths = 0;
-			strcpy(stats->Temperature, "? C");
-		}
-
-		/* The voltages. The Pi 5 family: one request to the PMIC gives the core voltage and the 5 V that
-		   reach the board (in micro-volts). Elsewhere the MailBox gives the core voltage (in µV in the reply) */
-
-		if (stats->Bcm2712)
-		{
-			struct PmicAdc adc = { 0, 0, 0, 0, 0 };
-
-			if (mbox_pmic_read_adc(&adc) && adc.CoreUv)
-				sprintf(stats->Voltage, "%lu.%lu mV", adc.CoreUv / 1000, (adc.CoreUv % 1000) / 100);
-			else
-				strcpy(stats->Voltage, "? mV");
-
-			if (adc.Ext5vUv)
-			{
-				a = adc.Ext5vUv / 1000;   /* millivolts */
-
-				if (stats->PowerMinMv == 0 || a < stats->PowerMinMv)
-					stats->PowerMinMv = a;
-
-				sprintf(stats->Power,    "%lu.%02lu",  a / 1000, (a % 1000) / 10);
-				sprintf(stats->PowerMin, "/%lu.%02lu", stats->PowerMinMv / 1000, (stats->PowerMinMv % 1000) / 10);
-				stats->PowerLow    = (a < POWER_LOW_MV);
-				stats->PowerMinLow = (stats->PowerMinMv < POWER_LOW_MV);
-			}
-			else
-			{
-				stats->Power[0]    = 0;
-				stats->PowerMin[0] = 0;
-				stats->PowerLow    = FALSE;
-				stats->PowerMinLow = FALSE;
-			}
-		}
-		else if (mbox_get_voltage(VOLTAGE_ID_CORE, &a, &b, &c))
-			sprintf(stats->Voltage, "%lu.%lu mV", a / 1000, (a % 1000) / 100);
-		else
-			strcpy(stats->Voltage, "? mV");
-
-		/* What the firmware says of the throttling, now (the low bits; the high ones are 'since boot') */
-
-		stats->Throttle[0] = 0;
-
-		if (mbox_get_throttled(&a))
-		{
-			if (a & 0x1)
-				strcpy(stats->Throttle, "UNDERVOLT");
-			else if (a & 0xE)
-				strcpy(stats->Throttle, "THROTTLE");
-		}
 
 		FormatBootTime(stats->BootTime, GetEmu68Seconds());
 	}

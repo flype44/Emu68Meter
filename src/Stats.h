@@ -5,6 +5,8 @@
 
 /* What the meter shows, read from Emu68 and from the VideoCore, apart from how it is drawn */
 
+#define STATS_DEMAND  (10)   /* passes of the reader after a refresh: two rounds, then it rests */
+
 #define STATS_HISTORY (256)  /* the columns of the history that are kept: more than the widest skin shows */
 
 struct StatsColumn
@@ -78,7 +80,11 @@ struct Stats
 	ULONG ClockCycles;
 	ULONG ClockAwake;    /* ticks of the time counter */
 	
-	/* What the VideoCore answers is read once a second at most */
+	/* The passes the reader may still make (Reader.c): set at each refresh, it counts them down */
+
+	volatile ULONG Demand;
+
+	/* The time since the start is read once a second at most */
 	
 	BOOL  SlowDue;
 	ULONG SlowElapsed;   /* microseconds since it was read */

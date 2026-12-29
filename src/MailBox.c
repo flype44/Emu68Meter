@@ -141,17 +141,8 @@ BOOL mbox_not_found(void)
 STATIC BOOL mbox_answered(ULONG * m)
 {
 	ULONG code = LE32(m[1]);
-	ULONG tag  = LE32(m[2]);
 
-	if (code != MBOX_RESPONSE_OK || !(LE32(m[4]) & MBOX_RESPONSE_OK))
-	{
-		fprintf(stderr, "The firmware did not answer the property $%08lx (reply $%08lx, $%08lx).\n",
-			tag, code, LE32(m[4]));
-
-		return (FALSE);
-	}
-
-	return (TRUE);
+	return (code == MBOX_RESPONSE_OK && (LE32(m[4]) & MBOX_RESPONSE_OK) != 0);
 }
 
 /**********************************************************
@@ -211,9 +202,10 @@ STATIC BOOL mbox_call(ULONG * m, ULONG n)
 	{
 		if (!(ok = mbox_resource(m, n)))
 		{
-			mbox_dead = TRUE;
+			/* Nothing is printed here: the requests come from the reader process, which has no output.
+			   The program says it at its end (mbox_failed()) */
 
-			fputs("The VideoCore did not answer mailbox.resource.\n", stderr);
+			mbox_dead = TRUE;
 		}
 		else
 		{

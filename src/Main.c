@@ -26,6 +26,7 @@
 #include "Gui.h"
 #include "Log.h"
 #include "MailBox.h"
+#include "Reader.h"
 #include "Thermal.h"
 #include "Prefs.h"
 #include "Stats.h"
@@ -161,6 +162,9 @@ STATIC int Run(int argc, char ** argv)
 		Stats_Init(&Stats, dry != 0);
 		Stats_Update(&Stats);
 
+		if (!dry)
+			Log(Reader_Start(&Stats) ? "reader: started" : "reader: no process, nothing asked of the VideoCore");
+
 		Log("settings: mode %ld, position %s %ld,%ld, refresh %lu ms", prefs.Mode, prefs.HasPosition ? "saved" : "none",
 			prefs.Left, prefs.Top, period);
 
@@ -183,9 +187,15 @@ STATIC int Run(int argc, char ** argv)
 
 		if (!dry)
 		{
-			if (mbox_failed() && result < RETURN_ERROR)
+			Reader_Stop();
+
+			if (mbox_failed())
 			{
-				result = RETURN_ERROR;
+				fputs("Emu68Meter: the VideoCore did not answer mailbox.resource.\n", stderr);
+				Log("the VideoCore did not answer mailbox.resource");
+
+				if (result < RETURN_ERROR)
+					result = RETURN_ERROR;
 			}
 
 			mbox_exit();

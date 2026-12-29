@@ -18,7 +18,7 @@ ASFLAGS = -Fhunk -m68020 -m68882 -quiet
 SRC     = src
 BUILD   = build
 OBJECTS = $(BUILD)/Main.o $(BUILD)/Gui.o $(BUILD)/Meter.o $(BUILD)/Stats.o $(BUILD)/Skin.o $(BUILD)/SkinData.o $(BUILD)/Png.o \
-          $(BUILD)/Prefs.o $(BUILD)/Log.o $(BUILD)/Rexx.o $(BUILD)/DeviceTree.o $(BUILD)/MailBox.o $(BUILD)/Thermal.o \
+          $(BUILD)/Prefs.o $(BUILD)/Log.o $(BUILD)/Rexx.o $(BUILD)/DeviceTree.o $(BUILD)/MailBox.o $(BUILD)/Thermal.o $(BUILD)/Reader.o \
           $(BUILD)/Assembly.o
 
 all: $(BUILD)/Emu68Meter
