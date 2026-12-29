@@ -9,8 +9,8 @@
 
 #define APP_NAME      "Emu68Meter"
 #define APP_AUTHOR    "Philippe CARPENTIER"
-#define APP_DATE      "21.12.2026"
-#define APP_VERSION   "0.5"
+#define APP_DATE      "29.12.2026"
+#define APP_VERSION   "0.6"
 #define APP_TITLE     APP_NAME " " APP_VERSION " by " APP_AUTHOR
 #define APP_DESCR     "CPU Meter for PiStorm/Emu68."
 #define APP_VERSTRING "$VER: " APP_NAME " " APP_VERSION " (" APP_DATE ") [GCC 6.5] " APP_AUTHOR

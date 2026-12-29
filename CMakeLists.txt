@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.14.0)
-project(Emu68Meter VERSION 0.5.0 LANGUAGES C)
+project(Emu68Meter VERSION 0.6.0 LANGUAGES C)
 
 # Standalone build with bebbo's m68k-amigaos-gcc 6.5:
 #
