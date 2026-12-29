@@ -136,16 +136,11 @@ STATIC int Run(int argc, char ** argv)
 		fputs("Emu68Meter: cannot open " DEVICETREENAME "\n", stderr);
 		Log("cannot open " DEVICETREENAME);
 	}
-	else if (!mbox_init())
-	{
-		/* mbox_init() said why on stderr */
-
-		Log("no mailbox");
-		result = RETURN_WARN;
-	}
 	else
 	{
-		Log(mbox_shared() ? "mailbox: through mailbox.resource" : "mailbox: driven by this program");
+		/* Without mailbox.resource the meter still runs: what only the VideoCore knows stays "?" */
+
+		Log(mbox_init() ? "mailbox: through mailbox.resource" : "mailbox: no mailbox.resource, nothing asked of the VideoCore");
 		Log(thermal_init() ? "temperature: read from the sensor" : "temperature: asked to the mailbox");
 
 		ready = TRUE;
