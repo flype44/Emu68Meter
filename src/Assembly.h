@@ -24,6 +24,9 @@ ULONG ASM GetCnt68kLo(VOID);
 ULONG ASM GetCnt68kHi(VOID);
 ULONG ASM GetCntArmLo(VOID);
 ULONG ASM GetCntArmHi(VOID);
+ULONG ASM GetCntIdleLo(VOID);   /* only where ProbeCntIdle() said 1 */
+ULONG ASM GetCntIdleHi(VOID);
+ULONG ASM ProbeCntIdle(VOID);   /* through Supervisor() */
 
 ULONG ASM GetJitSize(VOID);
 ULONG ASM GetJitFree(VOID);

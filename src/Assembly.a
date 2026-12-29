@@ -31,6 +31,9 @@ _LVOSupervisor EQU -30
 	XDEF     _GetCnt68kHi
 	XDEF     _GetCntArmLo
 	XDEF     _GetCntArmHi
+	XDEF     _GetCntIdleLo
+	XDEF     _GetCntIdleHi
+	XDEF     _ProbeCntIdle
 	XDEF     _GetCntValLo
 	XDEF     _GetCntValHi
 
@@ -131,6 +134,54 @@ _GetCntArmLo:
 _GetCntArmHi:
 	dc.w     $4e7a,$00e6 ; movec cntarmhi,d0
 	rts
+
+;----------------------------------------------------------
+;
+; The time the 68k spent in STOP, in ticks of the counter of
+; GetCntValLo(). An Emu68 that does not count it (before
+; 4134e35 of its branch 1_1_wip) takes the MOVEC as an
+; illegal instruction: ask ProbeCntIdle() first.
+;
+; ULONG GetCntIdleLo(void)
+; ULONG GetCntIdleHi(void)
+;
+;----------------------------------------------------------
+
+_GetCntIdleLo:
+	dc.w     $4e7a,$01e1 ; movec cntidlelo,d0
+	rts
+_GetCntIdleHi:
+	dc.w     $4e7a,$01e2 ; movec cntidlehi,d0
+	rts
+
+;----------------------------------------------------------
+;
+; ULONG ProbeCntIdle(void), run by Supervisor()
+;
+; d0 = 1 when the idle counter can be read. The vector of
+; the illegal instruction leads here meanwhile, with the
+; interrupts off; the stack pointer is put back where it
+; was, which drops the frame of the exception. Only d0, d1,
+; a0 and a1 are used.
+;
+;----------------------------------------------------------
+
+_ProbeCntIdle:
+	or.w     #$0700,sr
+	dc.w     $4e7a,$8801 ; movec vbr,a0
+	move.l   16(a0),-(sp)
+	lea      .illegal(pc),a1
+	move.l   a1,16(a0)
+	move.l   sp,d1
+	dc.w     $4e7a,$01e1 ; movec cntidlelo,d0
+	moveq    #1,d0
+	bra.s    .done
+.illegal:
+	moveq    #0,d0
+.done:
+	move.l   d1,sp
+	move.l   (sp)+,16(a0)
+	rte
 
 ;----------------------------------------------------------
 ;

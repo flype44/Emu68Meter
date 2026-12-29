@@ -22,7 +22,8 @@ struct Stats
 	UBYTE CpuModel [32];   /* "MC68040f" */
 	UBYTE RPiModel [32];   /* "RPiCM5L"  */
 	UBYTE Emu68Id  [128];  /* "Emu68 1.1.0-beta.2 (20.12.2026)" */
-	BOOL  Bcm2712;         /* the Pi 5 family: no mailbox request but the PMIC, the DeviceTree and the counters say the rest */
+	BOOL  Bcm2712;         /* the Pi 5 family: the model, the sensor and the PMIC are its own */
+	BOOL  HasIdle;         /* this Emu68 counts the time the 68k sleeps: the clock of the ARM is told without the VideoCore */
 
 	/* Read at every refresh */
 
@@ -69,6 +70,13 @@ struct Stats
 	ULONG OldArm;
 	ULONG OldVal;        /* the time counter, low half */
 	ULONG OldMiss;
+	ULONG OldIdle;       /* the idle time counter, low half */
+
+	/* The clock of the ARM: cycles counted and time awake, added up until there is enough of it to divide */
+
+	ULONG ClockCyclesHi;
+	ULONG ClockCycles;
+	ULONG ClockAwake;    /* ticks of the time counter */
 	
 	/* What the VideoCore answers is read once a second at most */
 	

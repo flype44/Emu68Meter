@@ -209,6 +209,7 @@ VOID Stats_Init(struct Stats * stats, BOOL dry)
 	strcpy(stats->RPiModel, "RPi?");
 
 	stats->Bcm2712 = IsBcm2712();
+	stats->HasIdle = (Supervisor((ULONG (*)())ProbeCntIdle) != 0);
 
 	if (stats->Bcm2712)
 	{
@@ -367,64 +368,52 @@ STATIC ULONG PerMicro(const struct Counter64 * d, ULONG us)
 
 /**********************************************************
  **
- ** MeasureArmHz()
+ ** The clock of the ARM core, without the VideoCore and without a wait
  **
- ** The clock of the ARM core, in Hz, without the VideoCore: the cycle
- ** counter (PMCCNTR) against the system counter (CNTPCT, of known frequency)
- ** over 4 ms of a busy wait. The wait is needed: the cycle counter stops
- ** while the core sleeps in WFI, a reading over a longer, idle period would
- ** give the share of time the core worked. This is what the housekeeper of
- ** the Emu68 kernel does to tell a capped clock. 0 when it cannot be read.
+ ** The cycle counter (PMCCNTR) stops while the core sleeps, and Emu68 counts
+ ** the time the 68k spends asleep: cycles / (time - time asleep) is the clock.
+ ** Both are deltas of counters read at every refresh anyway. On an idle
+ ** machine the time awake of one refresh is too short to divide by: it is
+ ** added up until it reaches CLOCK_AWAKE_DIVISOR of a second.
  **
  **********************************************************/
 
-#define MEASURE_DIVISOR (250UL)   /* the window is 1/250 s: 4 ms */
+#define CLOCK_AWAKE_DIVISOR (200UL)   /* 5 ms awake */
 
-STATIC ULONG MeasureArmHz(VOID)
+STATIC VOID ClockAdd(struct Stats * stats, const struct Counter64 * cycles, ULONG ticks, ULONG idle, ULONG frq)
 {
-	APTR  oldSysStack;
-	ULONG frq, ticks, start, now, hiA, loA, hiB, loB, hiTmp;
-	struct Counter64 d;
+	ULONG lo = stats->ClockCycles + cycles->lo;
 
-	if (!(oldSysStack = SuperState()))
+	stats->ClockCyclesHi += cycles->hi + (lo < stats->ClockCycles ? 1 : 0);
+	stats->ClockCycles    = lo;
+	stats->ClockAwake    += (idle < ticks) ? ticks - idle : 0;
+
+	if (stats->ClockAwake >= frq / CLOCK_AWAKE_DIVISOR)
 	{
-		return (0);
+		struct Counter64 c;
+		ULONG mhz;
+
+		c.hi = stats->ClockCyclesHi;
+		c.lo = stats->ClockCycles;
+
+		/* cycles per microsecond awake: MHz */
+
+		if (mhz = PerMicro(&c, stats->ClockAwake / (frq / 1000000)))
+		{
+			ULONG t = (mhz + 50) / 100;
+
+			sprintf(stats->ClockRate, "%lu.%lu GHz", t / 10, t % 10);
+		}
+
+		stats->ClockCyclesHi = stats->ClockCycles = stats->ClockAwake = 0;
 	}
-
-	frq   = GetCntFreq();
-	ticks = frq / MEASURE_DIVISOR;
-	start = GetCntValLo();
-
-	do { hiA = GetCntArmHi(); loA = GetCntArmLo(); hiTmp = GetCntArmHi(); } while (hiA != hiTmp);
-
-	while (GetCntValLo() - start < ticks)
-	{
-	}
-
-	do { hiB = GetCntArmHi(); loB = GetCntArmLo(); hiTmp = GetCntArmHi(); } while (hiB != hiTmp);
-
-	now = GetCntValLo();
-
-	UserState(oldSysStack);
-
-	/* The time that really went: the reads are not instantaneous */
-
-	ticks = now - start;
-	Delta64(&d, hiB, loB, hiA, loA);
-
-	if (frq == 0 || ticks == 0 || d.hi != 0 || d.lo > 0xFFFFFFFFUL / (frq / 1000000))
-	{
-		return (0);
-	}
-
-	return ((d.lo * (frq / 1000000) / ticks) * 1000000UL);
 }
 
 VOID Stats_Update(struct Stats * stats)
 {
 	ULONG a, b, c, d;
 	APTR  oldSysStack;
-	ULONG hi68, lo68, hiArm, loArm, loVal, hiTmp, cnt_frq, jit_cmiss, usPerTick, elapsed;
+	ULONG hi68, lo68, hiArm, loArm, loVal, loIdle = 0, hiTmp, cnt_frq, jit_cmiss, usPerTick, elapsed;
 
 	if (stats->Dry)
 	{
@@ -450,6 +439,9 @@ VOID Stats_Update(struct Stats * stats)
 	loVal     = GetCntValLo();
 	jit_cmiss = GetJitCMiss();
 
+	if (stats->HasIdle)
+		loIdle = GetCntIdleLo();
+
 	UserState(oldSysStack);
 
 	usPerTick = cnt_frq / 1000000;
@@ -464,22 +456,16 @@ VOID Stats_Update(struct Stats * stats)
 		stats->SlowDue     = FALSE;
 		stats->SlowElapsed = 0;
 
-		/* The ARM clock: measured on the Pi 5 family, which is left alone by the mailbox for this;
-		   the MailBox elsewhere (id 3, its measured rate: what Emu68 sets at boot) */
+		/* The ARM clock: from the counters where Emu68 counts the idle time (see below), else the MailBox
+		   (id 3, its measured rate: what Emu68 sets at boot) */
 
-		if (stats->Bcm2712)
+		if (!stats->HasIdle)
 		{
-			a = MeasureArmHz();
-
-			if (a)
-				FormatGHz(stats->ClockRate, a);
+			if (mbox_get_clock_rate(3, &a, &b, &c, &d))
+				FormatGHz(stats->ClockRate, b);
 			else
 				strcpy(stats->ClockRate, "? GHz");
 		}
-		else if (mbox_get_clock_rate(3, &a, &b, &c, &d))
-			FormatGHz(stats->ClockRate, b);
-		else
-			strcpy(stats->ClockRate, "? GHz");
 
 		/* The temperature, in tenths of a degree: from the sensor when the DeviceTree gives it, else from the MailBox */
 
@@ -561,9 +547,13 @@ VOID Stats_Update(struct Stats * stats)
 		stats->MipsRatio = stats->MipsArm ? (stats->Mips68k * 100) / stats->MipsArm : 0;
 		stats->JitMiss   = (delta_miss * 1000) / (elapsed / 1000 + 1);  /* misses per second */
 
+		if (stats->HasIdle)
+			ClockAdd(stats, &dArm, loVal - stats->OldVal, loIdle - stats->OldIdle, cnt_frq);
+
 		Push(stats);
 	}
 
+	stats->OldIdle  = loIdle;
 	stats->Old68kHi = hi68;
 	stats->Old68k   = lo68;
 	stats->OldArmHi = hiArm;
@@ -577,6 +567,7 @@ VOID Stats_Rearm(struct Stats * stats)
 {
 	stats->Primed  = FALSE;
 	stats->SlowDue = TRUE;
+	stats->ClockCyclesHi = stats->ClockCycles = stats->ClockAwake = 0;
 }
 
 VOID Stats_ResetMax(struct Stats * stats)
