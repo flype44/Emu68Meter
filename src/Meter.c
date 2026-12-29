@@ -703,7 +703,10 @@ STATIC ULONG MeterSetup(struct IClass * cl, Object * obj, Msg msg)
 	
 	data->font = _font(obj);
 	
-	strcpy(MeterInfo.Font, data->font && data->font->tf_Message.mn_Node.ln_Name ? (STRPTR)data->font->tf_Message.mn_Node.ln_Name : (STRPTR)"none");
+	/* The name of a font is not ours to size: a TTF can carry a long one, and MeterInfo.Font holds 40 bytes */
+
+	strncpy(MeterInfo.Font, data->font && data->font->tf_Message.mn_Node.ln_Name ? (STRPTR)data->font->tf_Message.mn_Node.ln_Name : (STRPTR)"none", sizeof(MeterInfo.Font) - 1);
+	MeterInfo.Font[sizeof(MeterInfo.Font) - 1] = '\0';
 	
 	Log("setup: %ld pens of 30, font %s %ld, refresh %lu ms", MeterInfo.Pens, MeterInfo.Font,
 		data->font ? (LONG)data->font->tf_YSize : 0L, data->period);
