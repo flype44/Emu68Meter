@@ -444,15 +444,23 @@ STATIC VOID Paint(struct MeterData * data)
 	SetFont(&data->rp, data->font);
 
 	PaintLed(data, &lay->Led68k,        st->Mips68k,   st->Max68k);
+	PaintLed(data, &lay->LedPpc,        st->MipsPpc,   st->MaxPpc);
 	PaintLed(data, &lay->LedArm,        st->MipsArm,   st->MaxArm);
 	PaintLed(data, &lay->LedEfficiency, st->MipsRatio, 100);
 	PaintLed(data, &lay->LedCacheMiss,  st->JitMiss,   st->MaxMiss);
 
 	PaintGauge(data, &lay->Gauge68k,        st->Mips68k,   st->Max68k);
+	PaintGauge(data, &lay->GaugePpc,        st->MipsPpc,   st->MaxPpc);
 	PaintGauge(data, &lay->GaugeArm,        st->MipsArm,   st->MaxArm);
 	PaintGauge(data, &lay->GaugeEfficiency, st->MipsRatio, 100);
 
 	PaintFigures(data, &lay->Gauge68k,        st->Mips68k,   st->Max68k);
+
+	/* Without the PowerPC JIT its row stays dark and has no figures */
+
+	if (st->HasPpc)
+		PaintFigures(data, &lay->GaugePpc,    st->MipsPpc,   st->MaxPpc);
+
 	PaintFigures(data, &lay->GaugeArm,        st->MipsArm,   st->MaxArm);
 	PaintFigures(data, &lay->GaugeEfficiency, st->MipsRatio, st->MaxRatio);
 

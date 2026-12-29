@@ -25,6 +25,7 @@ struct Stats
 	UBYTE RPiModel [32];   /* "RPiCM5L"  */
 	UBYTE Emu68Id  [128];  /* "Emu68 1.1.0-beta.2 (20.12.2026)" */
 	BOOL  Bcm2712;         /* the Pi 5 family: the model, the sensor and the PMIC are its own */
+	BOOL  HasPpc;          /* powerpc.library is there and its reader runs: the PPC gauge lives */
 	BOOL  HasIdle;         /* this Emu68 counts the time the 68k sleeps: the clock of the ARM is told without the VideoCore */
 
 	/* Read at every refresh */
@@ -46,11 +47,13 @@ struct Stats
 	/* The counters of Emu68, since the last refresh */
 
 	ULONG Mips68k;
+	ULONG MipsPpc;           /* of the last two samples of the PowerPC reader; 0 while it is silent */
 	ULONG MipsArm;
 	ULONG MipsRatio;         /* 68k MIPS in percent of the ARM MIPS */
 	ULONG MaxRatio;          /* its peak */
 	ULONG JitMiss;           /* JIT cache misses per second */
 	ULONG Max68k;
+	ULONG MaxPpc;
 	ULONG MaxArm;
 	ULONG MaxMiss;
 

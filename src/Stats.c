@@ -15,6 +15,7 @@
 #include "Assembly.h"
 #include "DeviceTree.h"
 #include "MailBox.h"
+#include "Ppc.h"
 #include "Stats.h"
 
 /**********************************************************
@@ -162,7 +163,8 @@ VOID Stats_Init(struct Stats * stats, BOOL dry)
 		strcpy(stats->Power,       "4.81");
 		strcpy(stats->PowerMin,    "/4.62");
 
-		stats->Max68k = stats->MaxArm = stats->MaxMiss = 100;
+		stats->HasPpc = TRUE;
+		stats->Max68k = stats->MaxPpc = stats->MaxArm = stats->MaxMiss = 100;
 
 		return;
 	}
@@ -219,7 +221,7 @@ VOID Stats_Init(struct Stats * stats, BOOL dry)
 	strcpy(stats->Temperature, "? C");
 	strcpy(stats->Voltage,     "? mV");
 
-	stats->Max68k = stats->MaxArm = stats->MaxMiss = 100;
+	stats->Max68k = stats->MaxPpc = stats->MaxArm = stats->MaxMiss = 100;
 }
 
 /**********************************************************
@@ -236,10 +238,12 @@ STATIC VOID Push(struct Stats * stats)
 	if (stats->MipsRatio > stats->MaxRatio) stats->MaxRatio = stats->MipsRatio;
 
 	if (stats->Mips68k > stats->Max68k)   stats->Max68k   = stats->Mips68k;
+	if (stats->MipsPpc > stats->MaxPpc)   stats->MaxPpc   = stats->MipsPpc;
 	if (stats->MipsArm > stats->MaxArm)   stats->MaxArm   = stats->MipsArm;
 	if (stats->JitMiss > stats->MaxMiss)  stats->MaxMiss  = stats->JitMiss;
 
 	if (stats->Max68k   < 1) stats->Max68k   = 1;
+	if (stats->MaxPpc   < 1) stats->MaxPpc   = 1;
 	if (stats->MaxArm   < 1) stats->MaxArm   = 1;
 	if (stats->MaxMiss  < 1) stats->MaxMiss  = 1;
 
@@ -279,6 +283,7 @@ STATIC VOID UpdateDry(struct Stats * stats)
 	ULONG t = stats->DryTick++;
 
 	stats->Mips68k   = Wave(t, 60, 400);
+	stats->MipsPpc   = Wave(t, 45, 2500);
 	stats->MipsArm   = 1500 + Wave(t, 37, 1500);
 	stats->MipsRatio = (stats->Mips68k * 100) / stats->MipsArm;
 	stats->JitMiss   = Wave(t, 23, 5000);
@@ -395,6 +400,44 @@ STATIC VOID ClockAdd(struct Stats * stats, const struct Counter64 * cycles, ULON
 	}
 }
 
+/**********************************************************
+ **
+ ** The MIPS of the PowerPC, from the last two samples of its reader (Ppc.c).
+ ** The time between them is the time base read with them: a sample is late
+ ** when the core is busy. A last sample older than PPC_SILENT_SECS is a
+ ** PowerPC that does not answer: the gauge goes back to 0.
+ **
+ **********************************************************/
+
+#define PPC_SILENT_SECS (3UL)
+
+STATIC VOID UpdatePpc(struct Stats * stats, ULONG loVal, ULONG frq)
+{
+	struct PpcSample old, now;
+	struct Counter64 insn, time;
+	BOOL fresh;
+
+	if (Ppc_GetSamples(&old, &now, &fresh) != PPC_VALID || frq < 1000000)
+	{
+		stats->MipsPpc = 0;
+		return;
+	}
+
+	if (fresh)
+	{
+		Delta64(&insn, now.InsnHi, now.InsnLo, old.InsnHi, old.InsnLo);
+		Delta64(&time, now.TimeHi, now.TimeLo, old.TimeHi, old.TimeLo);
+
+		/* Two samples are half a second apart, more when the core is busy: the low half of the time is enough */
+
+		stats->MipsPpc = (time.hi == 0) ? PerMicro(&insn, time.lo / (frq / 1000000)) : 0;
+	}
+	else if (loVal - now.TimeLo > PPC_SILENT_SECS * frq)
+	{
+		stats->MipsPpc = 0;
+	}
+}
+
 VOID Stats_Update(struct Stats * stats)
 {
 	APTR  oldSysStack;
@@ -464,6 +507,9 @@ VOID Stats_Update(struct Stats * stats)
 		stats->MipsRatio = stats->MipsArm ? (stats->Mips68k * 100) / stats->MipsArm : 0;
 		stats->JitMiss   = (delta_miss * 1000) / (elapsed / 1000 + 1);  /* misses per second */
 
+		if (stats->HasPpc)
+			UpdatePpc(stats, loVal, cnt_frq);
+
 		if (stats->HasIdle)
 			ClockAdd(stats, &dArm, loVal - stats->OldVal, loIdle - stats->OldIdle, cnt_frq);
 
@@ -490,6 +536,7 @@ VOID Stats_Rearm(struct Stats * stats)
 VOID Stats_ResetMax(struct Stats * stats)
 {
 	stats->Max68k = (stats->Mips68k > 1) ? stats->Mips68k : 1;
+	stats->MaxPpc = (stats->MipsPpc > 1) ? stats->MipsPpc : 1;
 	stats->MaxArm = (stats->MipsArm > 1) ? stats->MipsArm : 1;
 	stats->MaxRatio = stats->MipsRatio;
 	stats->PowerMinMv = 0;   /* read again at the next reading of the PMIC */

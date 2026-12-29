@@ -29,10 +29,12 @@ struct SkinLayout
 {
 	struct SkinItem Chip;            /* the texts of the chip: clock, voltage, temperature, and the models above */
 	struct SkinItem Gauge68k;
+	struct SkinItem GaugePpc;
 	struct SkinItem GaugeArm;
 	struct SkinItem GaugeEfficiency;
 	struct SkinItem Histogram;
 	struct SkinItem Led68k;
+	struct SkinItem LedPpc;
 	struct SkinItem LedArm;
 	struct SkinItem LedEfficiency;
 	struct SkinItem LedCacheMiss;

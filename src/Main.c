@@ -26,6 +26,7 @@
 #include "Gui.h"
 #include "Log.h"
 #include "MailBox.h"
+#include "Ppc.h"
 #include "Reader.h"
 #include "Thermal.h"
 #include "Prefs.h"
@@ -163,6 +164,12 @@ STATIC int Run(int argc, char ** argv)
 		Stats_Update(&Stats);
 
 		if (!dry)
+		{
+			Stats.HasPpc = Ppc_Start();
+			Log(Stats.HasPpc ? "PowerPC: powerpc.library, reader started" : "PowerPC: no powerpc.library");
+		}
+
+		if (!dry)
 			Log(Reader_Start(&Stats) ? "reader: started" : "reader: no process, nothing asked of the VideoCore");
 
 		Log("settings: mode %ld, position %s %ld,%ld, refresh %lu ms", prefs.Mode, prefs.HasPosition ? "saved" : "none",
@@ -188,6 +195,7 @@ STATIC int Run(int argc, char ** argv)
 		if (!dry)
 		{
 			Reader_Stop();
+			Ppc_Stop();
 
 			if (mbox_failed())
 			{
