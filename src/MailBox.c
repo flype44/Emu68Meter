@@ -51,7 +51,13 @@ APTR MailboxBase = NULL;
 
 STATIC UBYTE * mbox_buffer = NULL;
 
-STATIC BOOL mbox_dead = FALSE;
+/* After a request the VideoCore did not answer, this many requests are not sent (some 10 s at the rate of
+   the reader): it is left alone, then asked again */
+
+#define MBOX_REST (50)
+
+STATIC ULONG mbox_rest = 0;
+STATIC BOOL mbox_dead = FALSE;   /* it happened once at least */
 STATIC BOOL mbox_absent = FALSE;
 
 /**********************************************************
@@ -98,7 +104,8 @@ void mbox_exit(void)
  ** 
  ** mbox_failed()
  ** 
- ** TRUE when the mailbox did not answer during this run
+ ** TRUE when the mailbox did not answer, once at least,
+ ** during this run
  ** 
  **********************************************************/
 
@@ -187,8 +194,8 @@ STATIC BOOL mbox_resource(ULONG * m, ULONG n)
  ** mbox_call()
  **
  ** Sends the message m (n bytes) and waits for the answer.
- ** Once the VideoCore failed to answer, it is not asked
- ** again in this run.
+ ** After a request the VideoCore did not answer, the next
+ ** MBOX_REST ones are not sent, then it is asked again.
  **
  **********************************************************/
 
@@ -196,14 +203,18 @@ STATIC BOOL mbox_call(ULONG * m, ULONG n)
 {
 	BOOL ok = FALSE;
 
-	if (mbox_buffer && !mbox_dead)
+	if (mbox_rest)
+	{
+		mbox_rest--;
+	}
+	else if (mbox_buffer)
 	{
 		if (!(ok = mbox_resource(m, n)))
 		{
-			/* Nothing is printed here: the requests come from the reader process, which has no output.
-			   The program says it at its end (mbox_failed()) */
+			/* The log says it at the end of the program (mbox_failed()) */
 
 			mbox_dead = TRUE;
+			mbox_rest = MBOX_REST;
 		}
 		else
 		{
