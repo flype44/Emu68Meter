@@ -33,7 +33,7 @@ extern struct Library * MUIMasterBase;
 
 STATIC struct Gui * RexxGui = NULL;
 
-STATIC UBYTE RexxResult[512];
+STATIC UBYTE RexxResult[768];
 
 STATIC ULONG ASM RexxStatus(REG(a0, struct Hook * hook), REG(a2, Object * app), REG(a1, ULONG * params))
 {
@@ -75,14 +75,16 @@ STATIC ULONG ASM RexxStatus(REG(a0, struct Hook * hook), REG(a2, Object * app), 
 	sprintf(RexxResult,
 		"version=%s dry=%ld mode=%ld mui=%ld.%ld rtg=%ld depth=%lu picture=%lux%lu "
 		"window=%ld,%ld,%ldx%ld picture_at=%ld,%ld rect=%ldx%ld gadgets=%ld "
-		"setups=%lu cleanups=%lu ticks=%lu draws=%lu pens=%ld font=%s history=%lu period=%lu menumode=%ld menurate=%ld active=%ld timer=%ld",
+		"setups=%lu cleanups=%lu ticks=%lu draws=%lu pens=%ld font=%s history=%lu period=%lu menumode=%ld menurate=%ld active=%ld timer=%ld "
+		"temp=%lu mips68k=%lu mipsppc=%lu ppc=%ld",
 		APP_VERSION, (LONG)RexxGui->Stats->Dry, RexxGui->Prefs.Mode,
 		(LONG)MUIMasterBase->lib_Version, (LONG)MUIMasterBase->lib_Revision,
 		(LONG)MeterInfo.Rtg, MeterInfo.Depth, MeterInfo.PictureWidth, MeterInfo.PictureHeight,
 		w ? (LONG)w->LeftEdge : -1L, w ? (LONG)w->TopEdge : -1L, w ? (LONG)w->Width : -1L, w ? (LONG)w->Height : -1L,
 		MeterInfo.Left, MeterInfo.Top, MeterInfo.Width, MeterInfo.Height, (LONG)MeterInfo.Gadgets,
 		MeterInfo.Setups, MeterInfo.Cleanups, MeterInfo.Ticks, MeterInfo.Draws, MeterInfo.Pens,
-		MeterInfo.Font, RexxGui->Stats->HistoryCount, MeterInfo.Period, menuMode, menuRate, (LONG)exchangeActive, (LONG)MeterInfo.Timer);
+		MeterInfo.Font, RexxGui->Stats->HistoryCount, MeterInfo.Period, menuMode, menuRate, (LONG)exchangeActive, (LONG)MeterInfo.Timer,
+		RexxGui->Stats->TemperatureTenths, RexxGui->Stats->Mips68k, RexxGui->Stats->MipsPpc, (LONG)RexxGui->Stats->HasPpc);
 
 	set(app, MUIA_Application_RexxString, (ULONG)RexxResult);
 
