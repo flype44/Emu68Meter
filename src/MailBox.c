@@ -66,12 +66,10 @@ BOOL mbox_init(void)
 	{
 		if ((MailboxBase = OpenResource("mailbox.resource")) == NULL)
 		{
-			fputs("This Emu68 has no mailbox.resource: nothing is asked of the VideoCore.\n", stderr);
 			mbox_absent = TRUE;
 		}
 		else if ((mbox_buffer = AllocMem(MBOX_BUFFER_SIZE, MEMF_PUBLIC | MEMF_CLEAR)) == NULL)
 		{
-			fputs("No memory for the requests to the VideoCore mailbox.\n", stderr);
 			MailboxBase = NULL;
 			mbox_absent = TRUE;
 		}

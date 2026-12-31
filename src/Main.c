@@ -49,7 +49,7 @@ struct Library * MUIMasterBase = NULL;
    program. The program asks for it in two ways: the stack cookie (AmigaOS 3.2, dos.library 47: the shell and Workbench
    give the program at least that much, whatever the icon or the Stack command say) and the Stack of its icon. libnix has
    no __stack of its own to count on. If less is left when main() looks (an older AmigaOS, no icon, a small shell stack),
-   it says so on the shell and in the log, and goes on. */
+   it says so in the log, and goes on. Nothing is ever written to the console: the program has no output but its log. */
 
 #define STACK_MIN (65536)
 
@@ -114,7 +114,6 @@ STATIC int Run(int argc, char ** argv)
 
 	if (!(MUIMasterBase = OpenLibrary((STRPTR)MUIMASTER_NAME, 19)))
 	{
-		fputs("Emu68Meter: cannot open " MUIMASTER_NAME " (MUI 3.8 is needed)\n", stderr);
 		Log("cannot open muimaster.library 19");
 		Log_Close();
 		return (RETURN_FAIL);
@@ -122,6 +121,9 @@ STATIC int Run(int argc, char ** argv)
 
 	Log("%s", verstring + 6);
 	Log("stack: %lu bytes, %lu free when the program started", StackTotal, StackFree);
+
+	if (StackFree + STACK_SLACK < STACK_MIN)
+		Log("the stack is too small: a MUI program needs %lu bytes (the Stack of the icon, or the Stack command)", (ULONG)STACK_MIN);
 	Log("muimaster.library %ld.%ld, dry run %ld, popup %ld, priority %ld, DELAY %ld (-1: none given)",
 		(LONG)MUIMasterBase->lib_Version, (LONG)MUIMasterBase->lib_Revision, dry, popup, priority, delay);
 
@@ -134,7 +136,6 @@ STATIC int Run(int argc, char ** argv)
 	}
 	else if (!(DeviceTreeBase = (APTR)OpenResource((STRPTR)DEVICETREENAME)))
 	{
-		fputs("Emu68Meter: cannot open " DEVICETREENAME "\n", stderr);
 		Log("cannot open " DEVICETREENAME);
 	}
 	else
@@ -186,7 +187,6 @@ STATIC int Run(int argc, char ** argv)
 		}
 		else
 		{
-			fputs("Emu68Meter: cannot open the window (is it already running?)\n", stderr);
 			Log("cannot create the application or its window");
 		}
 
@@ -197,8 +197,7 @@ STATIC int Run(int argc, char ** argv)
 
 			if (mbox_failed())
 			{
-				fputs("Emu68Meter: the VideoCore did not answer mailbox.resource.\n", stderr);
-				Log("the VideoCore did not answer mailbox.resource");
+				Log("the VideoCore did not answer mailbox.resource at least once: it was left alone for a while each time");
 
 				if (result < RETURN_ERROR)
 					result = RETURN_ERROR;
@@ -228,13 +227,6 @@ int main(int argc, char ** argv)
 	
 	StackTotal = (ULONG)me->tc_SPUpper - (ULONG)me->tc_SPLower;
 	StackFree  = (ULONG)&me - (ULONG)me->tc_SPLower;
-	
-	if (StackFree + STACK_SLACK < STACK_MIN)
-	{
-		fprintf(stderr, "Emu68Meter: the stack is %lu bytes, a MUI program needs %lu (the settings window of MUI most of all):\n"
-			"give the icon a Stack of %lu, or type \"Stack %lu\" before starting it.\n",
-			StackTotal, (ULONG)STACK_MIN, (ULONG)STACK_MIN, (ULONG)STACK_MIN);
-	}
 	
 	return (Run(argc, argv));
 }
