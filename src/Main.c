@@ -74,7 +74,7 @@ STATIC struct Gui   Gui;
 STATIC int Run(int argc, char ** argv)
 {
 	int  result = RETURN_FAIL;
-	LONG popup = DEFAULT_POPUP, priority = DEFAULT_PRIORITY, delay = -1, dry = 0;
+	LONG popup = DEFAULT_POPUP, priority = DEFAULT_PRIORITY, delay = -1, dry = 0, noPpc = 0, noVc = 0;
 	CONST_STRPTR * ttypes;
 	CONST_STRPTR logName = NULL;
 	BOOL ready = FALSE;
@@ -82,7 +82,8 @@ STATIC int Run(int argc, char ** argv)
 	struct Prefs prefs;
 
 	/* The tool types, or the arguments of the shell: CX_POPUP, CX_PRIORITY, DELAY,
-	   and for a test: DRYRUN (invented values, no Emu68 needed), LOG (a log file) */
+	   and for a test: DRYRUN (invented values, no Emu68 needed), LOG (a log file),
+	   NOPPC and NOVC (the reader of the PowerPC, of the VideoCore, is not started) */
 
 	if (ttypes = (CONST_STRPTR *)ArgArrayInit(argc, (CONST_STRPTR *)argv))
 	{
@@ -90,6 +91,8 @@ STATIC int Run(int argc, char ** argv)
 		priority = ArgInt(ttypes, (CONST_STRPTR)"CX_PRIORITY", DEFAULT_PRIORITY);
 		delay    = ArgInt(ttypes, (CONST_STRPTR)"DELAY",       -1);
 		dry      = ArgInt(ttypes, (CONST_STRPTR)"DRYRUN",      0);
+		noPpc    = ArgInt(ttypes, (CONST_STRPTR)"NOPPC",       0);
+		noVc     = ArgInt(ttypes, (CONST_STRPTR)"NOVC",        0);
 		logName  = ArgString(ttypes, (CONST_STRPTR)"LOG",      NULL);
 
 		/* The name is copied: ArgArrayDone() frees what ArgString() pointed into */
@@ -162,13 +165,13 @@ STATIC int Run(int argc, char ** argv)
 		Stats_Init(&Stats, dry != 0);
 		Stats_Update(&Stats);
 
-		if (!dry)
+		if (!dry && !noPpc)
 		{
 			Stats.HasPpc = Ppc_Start();
 			Log(Stats.HasPpc ? "PowerPC: powerpc.library, reader started" : "PowerPC: no powerpc.library");
 		}
 
-		if (!dry)
+		if (!dry && !noVc)
 			Log(Reader_Start(&Stats) ? "reader: started" : "reader: no process, nothing asked of the VideoCore");
 
 		Log("settings: mode %ld, position %s %ld,%ld, refresh %lu ms", prefs.Mode, prefs.HasPosition ? "saved" : "none",
