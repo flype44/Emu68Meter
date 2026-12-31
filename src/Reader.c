@@ -4,15 +4,36 @@
  **
  ** A request to the mailbox waits for the firmware, and
  ** mailbox.resource waits in a loop. In the process that
- ** draws, that wait would hold the interface and every task
- ** of its priority. Here it runs below them: whoever has
- ** work to do takes the processor from it.
+ ** draws, that wait would hold the interface. Here it has
+ ** the priority of the programs, 0, and shares the processor
+ ** with them: below (-1) it was never run while one of them
+ ** computed, and the values stood still.
  **
- ** One request at a pass, a pass every READER_TICKS: the
- ** values the VideoCore gives change slowly, and nothing is
- ** gained by asking for them all at the same moment. With
- ** READER_SLOTS passes in a round, each value is about a
- ** second old at most.
+ ** One request a second, on every board, and never two at
+ ** the same moment: the values the VideoCore gives change
+ ** slowly, a request holds the lock of mailbox.resource
+ ** while other programs wait for it, and the mailbox of the
+ ** Pi 5 family answers in 885 us where a Pi 400 takes 26
+ ** (measured with mailbox.resource, which waits in a loop
+ ** there).
+ **
+ ** A round is READER_SLOTS requests, eight seconds:
+ **
+ **   0 temperature   4 temperature
+ **   1 voltages      5 voltages
+ **   2 temperature   6 temperature
+ **   3 throttling    7 ARM clock, or throttling
+ **
+ ** The temperature is asked every two seconds, the voltages
+ ** and the throttling every four. The ARM clock is asked
+ ** only when Emu68 does not count the idle time (Stats.c
+ ** tells it from the counters otherwise): every eight
+ ** seconds, and the throttling takes its place when it is
+ ** not needed.
+ **
+ ** The process wakes up every READER_TICKS, to end without
+ ** delay when it is told to, and asks every READER_PASSES
+ ** times.
  **
  ** Nothing is asked while the meter is not refreshed
  ** (hidden, inactive): Stats_Update() sets Demand, a pass
@@ -41,10 +62,11 @@
  **********************************************************/
 
 #define READER_NAME     "Emu68Meter reader"
-#define READER_PRIORITY (-1)
+#define READER_PRIORITY (0)
 #define READER_STACK    (16384)
-#define READER_TICKS    (10)     /* 200 ms between two passes */
-#define READER_SLOTS    (5)      /* passes in a round */
+#define READER_TICKS    (5)      /* 100 ms between two passes */
+#define READER_PASSES   (10)     /* passes between two requests: a second */
+#define READER_SLOTS    (8)      /* requests in a round: eight seconds */
 
 /* The 5 V turn red below this: a margin above the 4.63 V at which the firmware flags an under-voltage (C:Pi5Diag) */
 
@@ -232,7 +254,7 @@ STATIC VOID ReadClock(struct Stats * stats)
 STATIC VOID ReaderEntry(VOID)
 {
 	struct Stats * stats = ReaderStats;
-	ULONG slot = 0, first = READER_SLOTS;
+	ULONG pass = 0, slot = 0;
 
 	while (!ReaderQuit)
 	{
@@ -240,28 +262,43 @@ STATIC VOID ReaderEntry(VOID)
 		{
 			stats->Demand--;
 
-			switch (slot)
+			/* One request, then READER_PASSES - 1 passes that ask nothing */
+
+			if (pass == 0)
 			{
-				case 0: ReadTemperature(stats); break;
-				case 1: ReadVoltage(stats);     break;
-				case 2: ReadClock(stats);       break;
-				case 3: ReadThrottle(stats);    break;
+				switch (slot)
+				{
+					case 0:
+					case 2:
+					case 4:
+					case 6:
+						ReadTemperature(stats);
+						break;
+
+					case 1:
+					case 5:
+						ReadVoltage(stats);
+						break;
+
+					case 3:
+						ReadThrottle(stats);
+						break;
+
+					case 7:
+						if (stats->HasIdle)
+							ReadThrottle(stats);
+						else
+							ReadClock(stats);
+						break;
+				}
+
+				slot = (slot + 1) % READER_SLOTS;
 			}
 
-			slot = (slot + 1) % READER_SLOTS;
+			pass = (pass + 1) % READER_PASSES;
 		}
 
-		/* The first round is not spread out: the meter opens with its values */
-
-		if (first)
-		{
-			first--;
-			Delay(1);
-		}
-		else
-		{
-			Delay(READER_TICKS);
-		}
+		Delay(READER_TICKS);
 	}
 
 	/* Forbid() lasts until this process is gone: Reader_Stop() does not return while its code is still running */

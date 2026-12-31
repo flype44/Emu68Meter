@@ -64,7 +64,7 @@ struct PPCArgs
  **********************************************************/
 
 #define PPC_NAME        "Emu68Meter PPC reader"
-#define PPC_PRIORITY    (-1)
+#define PPC_PRIORITY    (0)     /* below 0 it gets no time while a 68k program computes: the gauge stays empty */
 #define PPC_STACK       (8192)
 #define PPC_TICKS       (25)    /* 0.5 s between two samples */
 #define PPC_RETRY_TICKS (250)   /* 5 s before a failed call is tried again */
