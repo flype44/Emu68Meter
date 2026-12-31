@@ -28,7 +28,6 @@
 #include "MailBox.h"
 #include "Ppc.h"
 #include "Reader.h"
-#include "Thermal.h"
 #include "Prefs.h"
 #include "Stats.h"
 
@@ -143,7 +142,6 @@ STATIC int Run(int argc, char ** argv)
 		/* Without mailbox.resource the meter still runs: what only the VideoCore knows stays "?" */
 
 		Log(mbox_init() ? "mailbox: through mailbox.resource" : "mailbox: no mailbox.resource, nothing asked of the VideoCore");
-		Log(thermal_init() ? "temperature: read from the sensor" : "temperature: asked to the mailbox");
 
 		ready = TRUE;
 		Prefs_Load(&prefs);

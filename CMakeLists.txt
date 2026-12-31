@@ -37,7 +37,6 @@ add_executable(Emu68Meter
     src/Rexx.c
     src/DeviceTree.c
     src/MailBox.c
-    src/Thermal.c
     src/Reader.c
     src/Ppc.c
     ${ASSEMBLY_O}

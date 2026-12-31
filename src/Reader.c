@@ -32,7 +32,6 @@
 #include <proto/exec.h>
 
 #include "MailBox.h"
-#include "Thermal.h"
 #include "Reader.h"
 
 /**********************************************************
@@ -80,8 +79,8 @@ STATIC VOID Publish(UBYTE * to, CONST_STRPTR text)
 
 /**********************************************************
  **
- ** The temperature, in tenths of a degree: from the sensor
- ** when the DeviceTree gives it, else from the MailBox
+ ** The temperature, in tenths of a degree: the MailBox gives
+ ** it on every board (in thousandths)
  **
  **********************************************************/
 
@@ -90,7 +89,7 @@ STATIC VOID ReadTemperature(struct Stats * stats)
 	UBYTE text[24];
 	ULONG a, b, tenths = 0;
 
-	if (thermal_read(&a) || (!stats->Bcm2712 && mbox_get_temperature(0, &a, &b)))
+	if (mbox_get_temperature(0, &a, &b))
 	{
 		tenths = (a + 50) / 100;
 		sprintf(text, "%2lu.%lu C", tenths / 10, tenths % 10);
