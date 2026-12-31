@@ -51,11 +51,9 @@ struct Stats
 	ULONG MipsArm;
 	ULONG MipsRatio;         /* 68k MIPS in percent of the ARM MIPS */
 	ULONG MaxRatio;          /* its peak */
-	ULONG JitMiss;           /* JIT cache misses per second */
 	ULONG Max68k;
 	ULONG MaxPpc;
 	ULONG MaxArm;
-	ULONG MaxMiss;
 
 	struct StatsColumn History[STATS_HISTORY];  /* a ring: the newest column is at HistoryHead */
 	ULONG HistoryHead;
@@ -74,7 +72,6 @@ struct Stats
 	ULONG OldArmHi;
 	ULONG OldArm;
 	ULONG OldVal;        /* the time counter, low half */
-	ULONG OldMiss;
 	ULONG OldIdle;       /* the idle time counter, low half */
 
 	/* The clock of the ARM: cycles counted and time awake, added up until there is enough of it to divide */

@@ -25,7 +25,6 @@ STATIC const struct SkinLayout BuiltIn =
 	{ TRUE,  158,  64,  13,   2 },  /* Led PPC         */
 	{ TRUE,  158,  90,  13,   2 },  /* Led Arm         */
 	{ TRUE,  158, 116,  13,   2 },  /* Led Efficiency  */
-	{ FALSE,  27, 101,   4,   4 },  /* Led CacheMiss   */
 	{ TRUE,    2, 250, 378,  12 },  /* StatusBar: what is inside the frame of the picture */
 	{ TRUE,   12,  10,  10,  10 },  /* Close box       */
 	{ TRUE,  363,   8,  14,  14 },  /* Depth box       */

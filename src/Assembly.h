@@ -28,17 +28,6 @@ ULONG ASM GetCntIdleLo(VOID);   /* only where ProbeCntIdle() said 1 */
 ULONG ASM GetCntIdleHi(VOID);
 ULONG ASM ProbeCntIdle(VOID);   /* through Supervisor() */
 
-ULONG ASM GetJitSize(VOID);
-ULONG ASM GetJitFree(VOID);
-ULONG ASM GetJitCount(VOID);
-ULONG ASM GetJitSfThreshold(VOID);
-ULONG ASM GetJitCtrl(VOID);
-ULONG ASM GetJitCMiss(VOID);
-ULONG ASM GetJitSlowdownChip(VOID);
-ULONG ASM GetDbgCtrl(VOID);
-ULONG ASM GetDbgAddrLo(VOID);
-ULONG ASM GetDbgAddrHi(VOID);
-
 ULONG ASM LE32(REG(d0, ULONG a));
 
 LONG ASM MemCmp(

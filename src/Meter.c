@@ -447,7 +447,6 @@ STATIC VOID Paint(struct MeterData * data)
 	PaintLed(data, &lay->LedPpc,        st->MipsPpc,   st->MaxPpc);
 	PaintLed(data, &lay->LedArm,        st->MipsArm,   st->MaxArm);
 	PaintLed(data, &lay->LedEfficiency, st->MipsRatio, 100);
-	PaintLed(data, &lay->LedCacheMiss,  st->JitMiss,   st->MaxMiss);
 
 	PaintGauge(data, &lay->Gauge68k,        st->Mips68k,   st->Max68k);
 	PaintGauge(data, &lay->GaugePpc,        st->MipsPpc,   st->MaxPpc);
@@ -1026,8 +1025,8 @@ STATIC ULONG MeterTick(struct IClass * cl, Object * obj, Msg msg)
 	
 	MeterInfo.Ticks++;
 	
-	Log("tick %lu: 68k %lu arm %lu eff %lu%% miss %lu, %s, history %lu, draws %lu", MeterInfo.Ticks,
-		data->stats->Mips68k, data->stats->MipsArm, data->stats->MipsRatio, data->stats->JitMiss,
+	Log("tick %lu: 68k %lu arm %lu eff %lu%%, %s, history %lu, draws %lu", MeterInfo.Ticks,
+		data->stats->Mips68k, data->stats->MipsArm, data->stats->MipsRatio,
 		data->stats->Temperature, data->stats->HistoryCount, MeterInfo.Draws);
 
 	MUI_Redraw(obj, MADF_DRAWUPDATE);

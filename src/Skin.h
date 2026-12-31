@@ -37,7 +37,6 @@ struct SkinLayout
 	struct SkinItem LedPpc;
 	struct SkinItem LedArm;
 	struct SkinItem LedEfficiency;
-	struct SkinItem LedCacheMiss;
 	struct SkinItem StatusBar;       /* the strip at the bottom of the picture */
 
 	struct SkinItem CloseBox;        /* where the picture draws its close box and depth box: */

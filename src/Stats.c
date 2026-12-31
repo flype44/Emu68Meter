@@ -164,7 +164,7 @@ VOID Stats_Init(struct Stats * stats, BOOL dry)
 		strcpy(stats->PowerMin,    "/4.62");
 
 		stats->HasPpc = TRUE;
-		stats->Max68k = stats->MaxPpc = stats->MaxArm = stats->MaxMiss = 100;
+		stats->Max68k = stats->MaxPpc = stats->MaxArm = 100;
 
 		return;
 	}
@@ -221,7 +221,7 @@ VOID Stats_Init(struct Stats * stats, BOOL dry)
 	strcpy(stats->Temperature, "? C");
 	strcpy(stats->Voltage,     "? mV");
 
-	stats->Max68k = stats->MaxPpc = stats->MaxArm = stats->MaxMiss = 100;
+	stats->Max68k = stats->MaxPpc = stats->MaxArm = 100;
 }
 
 /**********************************************************
@@ -240,12 +240,10 @@ STATIC VOID Push(struct Stats * stats)
 	if (stats->Mips68k > stats->Max68k)   stats->Max68k   = stats->Mips68k;
 	if (stats->MipsPpc > stats->MaxPpc)   stats->MaxPpc   = stats->MipsPpc;
 	if (stats->MipsArm > stats->MaxArm)   stats->MaxArm   = stats->MipsArm;
-	if (stats->JitMiss > stats->MaxMiss)  stats->MaxMiss  = stats->JitMiss;
 
 	if (stats->Max68k   < 1) stats->Max68k   = 1;
 	if (stats->MaxPpc   < 1) stats->MaxPpc   = 1;
 	if (stats->MaxArm   < 1) stats->MaxArm   = 1;
-	if (stats->MaxMiss  < 1) stats->MaxMiss  = 1;
 
 	/* The history: one more column */
 
@@ -286,7 +284,6 @@ STATIC VOID UpdateDry(struct Stats * stats)
 	stats->MipsPpc   = Wave(t, 45, 2500);
 	stats->MipsArm   = 1500 + Wave(t, 37, 1500);
 	stats->MipsRatio = (stats->Mips68k * 100) / stats->MipsArm;
-	stats->JitMiss   = Wave(t, 23, 5000);
 
 	stats->TemperatureTenths = 300 + Wave(t, 120, 450);
 	sprintf(stats->Temperature, "%2lu.%lu C", stats->TemperatureTenths / 10, stats->TemperatureTenths % 10);
@@ -348,7 +345,7 @@ STATIC ULONG PerMicro(const struct Counter64 * d, ULONG us)
  ** Stats_Update()
  **
  ** One refresh: the counters of Emu68 give the MIPS of the 68k and of the ARM
- ** since the last one, and the JIT cache misses. What the VideoCore answers
+ ** since the last one. What the VideoCore answers
  ** (clock, temperature, voltage) changes slowly and costs a mailbox transaction
  ** (the 68k waits for the firmware): it is read once a second at most, whatever
  ** the refresh period is.
@@ -441,7 +438,7 @@ STATIC VOID UpdatePpc(struct Stats * stats, ULONG loVal, ULONG frq)
 VOID Stats_Update(struct Stats * stats)
 {
 	APTR  oldSysStack;
-	ULONG hi68, lo68, hiArm, loArm, loVal, loIdle = 0, hiTmp, cnt_frq, jit_cmiss, usPerTick, elapsed;
+	ULONG hi68, lo68, hiArm, loArm, loVal, loIdle = 0, hiTmp, cnt_frq, usPerTick, elapsed;
 
 	if (stats->Dry)
 	{
@@ -465,7 +462,6 @@ VOID Stats_Update(struct Stats * stats)
 
 	cnt_frq   = GetCntFreq();
 	loVal     = GetCntValLo();
-	jit_cmiss = GetJitCMiss();
 
 	if (stats->HasIdle)
 		loIdle = GetCntIdleLo();
@@ -497,7 +493,6 @@ VOID Stats_Update(struct Stats * stats)
 	if (stats->Primed && usPerTick != 0 && elapsed != 0)
 	{
 		struct Counter64 d68, dArm;
-		ULONG delta_miss = jit_cmiss - stats->OldMiss;
 
 		Delta64(&d68,  hi68,  lo68,  stats->Old68kHi, stats->Old68k);
 		Delta64(&dArm, hiArm, loArm, stats->OldArmHi, stats->OldArm);
@@ -505,7 +500,6 @@ VOID Stats_Update(struct Stats * stats)
 		stats->Mips68k   = PerMicro(&d68,  elapsed);
 		stats->MipsArm   = PerMicro(&dArm, elapsed);
 		stats->MipsRatio = stats->MipsArm ? (stats->Mips68k * 100) / stats->MipsArm : 0;
-		stats->JitMiss   = (delta_miss * 1000) / (elapsed / 1000 + 1);  /* misses per second */
 
 		if (stats->HasPpc)
 			UpdatePpc(stats, loVal, cnt_frq);
@@ -522,7 +516,6 @@ VOID Stats_Update(struct Stats * stats)
 	stats->OldArmHi = hiArm;
 	stats->OldArm   = loArm;
 	stats->OldVal   = loVal;
-	stats->OldMiss  = jit_cmiss;
 	stats->Primed   = (loArm != 0 && lo68 != 0);
 }
 

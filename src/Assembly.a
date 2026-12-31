@@ -37,16 +37,6 @@ _LVOSupervisor EQU -30
 	XDEF     _GetCntValLo
 	XDEF     _GetCntValHi
 
-	XDEF     _GetJitSize
-	XDEF     _GetJitFree
-	XDEF     _GetJitCount
-	XDEF     _GetJitSfThreshold
-	XDEF     _GetJitCtrl
-	XDEF     _GetJitCMiss
-	XDEF     _GetJitSlowdownChip
-	XDEF     _GetDbgCtrl
-	XDEF     _GetDbgAddrLo
-	XDEF     _GetDbgAddrHi
 
 ;------------------------------------------------------------------------------
 ; ULONG Div64(ULONG a, ULONG b, ULONG c)
@@ -182,56 +172,6 @@ _ProbeCntIdle:
 	move.l   d1,sp
 	move.l   (sp)+,16(a0)
 	rte
-
-;----------------------------------------------------------
-;
-; ULONG GetJitSize(VOID)
-; ULONG GetJitFree(VOID)
-; ULONG GetJitCount(VOID)
-; ULONG GetJitSfThreshold(VOID)
-; ULONG GetJitCtrl(VOID)
-; ULONG GetJitCMiss(VOID)
-; ULONG GetJitSlowdownChip(VOID)
-; ULONG GetDbgCtrl(VOID)
-; ULONG GetDbgAddrLo(VOID)
-; ULONG GetDbgAddrHi(VOID)
-;
-; Emu68 control registers, read only
-;
-;----------------------------------------------------------
-
-	cnop 0,4
-
-_GetJitSize:
-	dc.w     $4e7a,$00e7 ; movec jitsize,d0
-	rts
-_GetJitFree:
-	dc.w     $4e7a,$00e8 ; movec jitfree,d0
-	rts
-_GetJitCount:
-	dc.w     $4e7a,$00e9 ; movec jitcount,d0
-	rts
-_GetJitSfThreshold:
-	dc.w     $4e7a,$00ea ; movec jitsfthresh,d0
-	rts
-_GetJitCtrl:
-	dc.w     $4e7a,$00eb ; movec jitctrl,d0
-	rts
-_GetJitCMiss:
-	dc.w     $4e7a,$00ec ; movec jitcmiss,d0
-	rts
-_GetJitSlowdownChip:
-	dc.w     $4e7a,$01e0 ; movec jitslowdownchip,d0
-	rts
-_GetDbgCtrl:
-	dc.w     $4e7a,$00ed ; movec dbgctrl,d0
-	rts
-_GetDbgAddrLo:
-	dc.w     $4e7a,$00ee ; movec dbgaddrlo,d0
-	rts
-_GetDbgAddrHi:
-	dc.w     $4e7a,$00ef ; movec dbgaddrhi,d0
-	rts
 
 ;------------------------------------------------------------------------------
 ; ULONG StrCpy(STRPTR destination, STRPTR source)
